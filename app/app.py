@@ -18876,6 +18876,22 @@ def emby_sessions():
                 _pp = now.get("Path") or ""
                 _container = (_pp.rsplit(".", 1)[-1].upper()) if ("." in _pp.split("/")[-1]) else ""
             _src_path = now.get("Path") or ""
+            # ★★ v4.3.0 P2：MT 完整文件名（用户明确「片名用 MT 那种命名」）。
+            #   优先 MediaSources[].Path，回退 NowPlayingItem.Path；取 basename 去扩展名。
+            _mt_full = ""
+            try:
+                _mpath = _src_path
+                if not _mpath:
+                    for _ms in (x.get("MediaSources") or []):
+                        if _ms.get("Path"):
+                            _mpath = _ms.get("Path"); break
+                if _mpath:
+                    import os as _os
+                    _base = _os.path.basename(_mpath.rstrip('/\\'))
+                    _stem, _ext = _os.path.splitext(_base)
+                    _mt_full = _stem if _stem else _base
+            except Exception:
+                _mt_full = ""
             _sid = str(x.get("Id") or "")
             _nowt = time.time()
             with _SESS_ORDER_LOCK:
@@ -18905,6 +18921,8 @@ def emby_sessions():
                 "tg_username": _tgm.get("username") or "",
                 "tg_url": _tgm.get("url") or "",
                 "item_name": now.get("SeriesName") or now.get("Name") or "",
+                # ★ v4.3.0 P2：MT 整理后的完整文件名（前端优先展示）
+                "mt_full_name": _mt_full,
                 "ep": (("S%02dE%02d" % (now.get("ParentIndexNumber") or 0,
                                         now.get("IndexNumber") or 0))
                        if (now.get("ParentIndexNumber") and now.get("IndexNumber")) else ""),
@@ -27802,8 +27820,12 @@ def bgimg_delete(name):
 WALL_SOURCES = [
     {'id': 'bing', 'name': 'Bing 每日壁纸', 'desc': '微软官方每日一图 · 8K 可选 · 国内直连快',
      'key': False, 'q': False, 'tag': '官方 · 每日更新'},
-    {'id': 'unsplash', 'name': 'Unsplash', 'desc': 'Unsplash 官方随机图 · 按关键词 · 高质量摄影',
-     'key': False, 'q': True, 'tag': '摄影 · 关键词'},
+    {'id': 'unsplash', 'name': 'Unsplash（已迁移）', 'desc': '官方 Source 服务已于 2024-06 下线（HTTP 503）· 自动降级到 Picsum 关键词图',
+     'key': False, 'q': True, 'tag': '已迁移', 'dead': True,
+     'deadmsg': 'Unsplash Source 已下线，请改用 Picsum；本项保留仅为兼容旧配置'},
+    {'id': 'zhenfeng', 'name': '哲风壁纸', 'desc': 'haowallpaper.com · 4K-8K 中文标签壁纸 · 国内直连快（版权归原作者，仅家庭内部使用）',
+     'key': False, 'q': False, 'tag': '国内 · 高清 · 版权提示',
+     'notice': '图片版权归原作者所有，仅供个人/家庭内部欣赏，请勿商用或再分发'},
     {'id': 'picsum', 'name': 'Lorem Picsum', 'desc': 'Picsum 占位图库 · 稳定 · 支持 seed 复现',
      'key': False, 'q': False, 'tag': '稳定 · 通用'},
     # ⛔ 该两项在 NAS 所在网络实测不可达（v1.27 116 网络探测）：
@@ -27876,16 +27898,48 @@ def wall_list(src, q='', page=1):
                 })
             out['more'] = len(items) >= n
         elif src == 'unsplash':
-            # 官方 Source 服务（source.unsplash.com）：按关键词随机一张
-            # 页面做成 12 张不同 seed → 视觉上是"一个图库"，用户可挑
-            kw = (q or 'nature,wallpaper').replace(' ', ',')[:60]
+            # ★★ v4.3.0：source.unsplash.com 已下线（实测 503），改走 picsum seed 降级。
+            #   保留 src=unsplash 入口是为兼容已保存的旧配置，实际返回 picsum 直链。
+            kw = (q or 'nature').replace(' ', ',')[:40]
             for i in range(12):
-                seed = 'mh%d_%d' % (page, i)
-                u = ('https://source.unsplash.com/1600x900/?%s&sig=%s' % (kw, seed))
-                items.append({'url': u, 'thumb': u, 'w': 1600, 'h': 900,
-                              'title': 'Unsplash · %s #%d' % (kw, (page - 1) * 12 + i + 1),
-                              'author': 'Unsplash', 'tags': kw, 'src': 'unsplash'})
+                seed = ('mh%s%d' % (kw, (page - 1) * 12 + i))[:24]
+                u = 'https://picsum.photos/seed/%s/1920/1080' % seed
+                items.append({'url': u, 'thumb': 'https://picsum.photos/seed/%s/400/225' % seed,
+                              'w': 1920, 'h': 1080,
+                              'title': 'Picsum（原 Unsplash 已下线）· %s #%d' % (kw, (page - 1) * 12 + i + 1),
+                              'author': 'Lorem Picsum', 'tags': kw, 'src': 'unsplash'})
             out['more'] = True
+            out['notice'] = 'Unsplash Source 已下线，已自动降级为 Picsum 关键词图'
+        elif src == 'zhenfeng':
+            # ★★ v4.3.0：哲风壁纸（haowallpaper.com）。无公开 API，解析首页 SSR 里的
+            #   img.haowallpaper.com/cache_file/YYYY_MM_DD_file/<id>.png 原图直链。
+            #   实测：首页 200（0.1s）、直链无 Referer 校验、CORS *、返回 image/webp。
+            #   仅家庭内部使用；图片经 wall_fetch 落 NAS 本地，不入库、不打包进仓库。
+            import re as _re
+            _hraw, _, _ = _wall_http('https://haowallpaper.com/', timeout=14)
+            _html = _hraw.decode('utf-8', 'ignore')
+            _found = _re.findall(
+                r'https://img\.haowallpaper\.com/cache_file/[^\\\"<> ]+?\.(?:png|jpg|jpeg|webp)',
+                _html, _re.I)
+            _urls = []
+            for _u in _found:
+                # 跳过缩略图（_s320q80 / _s240q80 等），只留原图
+                if _re.search(r'_s\d+q\d+\.(?:png|jpg|jpeg|webp)$', _u, _re.I):
+                    continue
+                if _u not in _urls:
+                    _urls.append(_u)
+            if not _urls:
+                return {'ok': False, 'msg': '哲风壁纸首页未解析到图片（站点结构可能已变）'}
+            _per = 12
+            _st = (page - 1) * _per
+            _chunk = _urls[_st:_st + _per]
+            for i, _u in enumerate(_chunk):
+                _id = (_u.rsplit('/', 1)[-1].rsplit('.', 1)[0])[:18]
+                items.append({'url': _u, 'thumb': _u, 'w': 0, 'h': 0,
+                              'title': '哲风壁纸 · %s' % _id,
+                              'author': 'haowallpaper.com', 'tags': '哲风,高清,壁纸', 'src': 'zhenfeng'})
+            out['more'] = (_st + _per) < len(_urls)
+            out['notice'] = '图片版权归原作者所有，仅供个人/家庭内部欣赏，请勿商用或再分发'
         elif src == 'picsum':
             kw = (q or '').strip()
             for i in range(12):

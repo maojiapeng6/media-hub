@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.3.0] - 2026-11-29 · 视觉重生：特效引擎(16种可叠加) + 实时观看驾驶舱 + MT完整文件名 + 哲风壁纸源
+
+> 用户诉求：当前 web 实时观看不如之前外版好看、液态玻璃质感全丢，要求恢复并做到顶级；KFC/KFC2 分开、片名用 MT 那种完整命名；主题+特效做成两层可自由叠加、接入优质壁纸源；实例数量按用户绑定自动生成不写死。规格门禁 `docs/v4.3.0-redesign-spec.md`（4表）先行。
+
+### 根因（实测，不是代码丢失）
+- V3 引擎 `html[data-v3] #aurora{opacity:.12 !important}`（13277行）把极光层压到12%；手机端 `@media(max-width:760px)` 更直接 `display:none !important`（13459行）→ **两处 CSS 强制关掉特效**。
+- 39 处 `body[data-theme=xxx] #aurora .au-xxx{opacity:1}` 把特效硬绑定主题，无法叠加。
+- 后端 `emby_instances()` 只返回写死的 emby/emby_adult，前端 `EF2_INSTS` 写死两家 → 11-06 做过的 N 实例注册表已回退（P4/v5.0.0 单独重建）。
+- Unsplash Source 实测 HTTP 503（2024-06 已下线）。
+
+### 改动
+- **P1 独立特效引擎**：新增 `body[data-fx]` 层，与 `data-theme`/`data-v3` 完全解耦。**16 种特效**（樱花/雨滴透镜/极光/星空/网格/扫描线/波浪/流星/气泡/焦散/流光/胶片颗粒/纸纹/水墨/夕阳/电影黑边）可多选叠加，强度(20%-150%)+速度(40%-200%)双滑杆；用 `!important` 反向解锁 V3 压制，手机端改为**降密度**而非隐藏；`prefers-reduced-motion` 降级为静态。外观主题中心新增特效面板（localStorage `mh_fx`，默认樱花+极光）。
+- **P2 实时观看驾驶舱**：后端 `emby_sessions()` 恢复 `mt_full_name`（MediaSources[].Path / Path 取 basename 去扩展名），会话大卡标题优先显示 MT 完整文件名（hover 显示完整路径）；`.sv-card`/`.sv-inst` 升级液态玻璃材质（blur18+saturate160+内高光+渐变描边+hover上浮）；实例卡改 `repeat(auto-fit,minmax(280px,1fr))` 按绑定数动态生成、补 4 个精确统计数字、循环配色（不写死双实例）；手机竖屏降密度（海报88×130/2列网格）。
+- **P3 壁纸源增强**：新增 **哲风壁纸**（haowallpaper.com，实测 200/0.1s，解析首页直链取12张原图，经 `wall_fetch` 落 NAS 本地，含版权免责声明）；Unsplash 失效源改为 picsum seed 降级并标注"已迁移"；前端 `/api/wall/sources` 动态拉取自动显示新源。
+
+### 实测
+- 线上真源增量部署：拉真源→4份补丁锚点全唯一命中→py_compile+node --check 双通过→备份→保inode回传→restart；healthz 200。
+- API 实测：`/api/emby/sessions` 返回 `mt_full_name="破·地狱.2024.2160p.Dolby Vision P7.77.2Mbps.24fps.10-bit.H265.TrueHD.fps"`；`/api/wall/sources` 8源含 zhenfeng；`/api/wall/list?src=zhenfeng` 返12张真实直链+免责；unsplash 自动降 picsum。
+- 隐私守门 blocking=0（190文件，182 MED 均既有基线）。
+- 说明：本环境无头截图工具（agent-browser/Edge headless）不可用，视觉最终确认需浏览器打开核对；API 与静态链已完整验证。
+
+### 后续（v5.0.0）
+- 全局 N 实例注册表重建 + 仪表盘/容器/服务/机器人/播报全部遍历改造（不删原功能）。
+
 ## [4.2.25] - 2026-11-29 · 转换下载改 6 路 Range 分片并发（夸克限速提速约4倍）
 
 > 用户诉求：为什么这么慢、能否加速。实测定位：夸克经 OpenList 开放平台 API 下载仅 0.06MB/s（单连接），而本地→115 上传 1.30MB/s 不是瓶颈；夸克官方直链绕过代理被 412 拒绝（设备签名绑定），会员加速在 APP 客户端通道、开放平台 API 不继承。

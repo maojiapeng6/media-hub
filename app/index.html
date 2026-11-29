@@ -13487,6 +13487,98 @@ html[data-v3] .v2-panel{min-width:0 !important;overflow:hidden !important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   html[data-v3] .sidebar,html[data-v3] .topbar{background:var(--v3-panel) !important}
 }
+
+<style id="v43-fx-engine">
+/* ═══════════════════════════════════════════════════════════════
+   v4.3.0 P1 · 独立特效引擎（16 特效可多选叠加，与主题完全解耦）
+   锚点：body[data-fx~="id"]；强度 --fx-strength；速度 --fx-speed
+   ═══════════════════════════════════════════════════════════════ */
+:root{--fx-strength:1;--fx-speed:1}
+
+/* ① 解锁 V3 引擎对 aurora 的 .12 !important 压制（仅当用户选了特效） */
+body[data-fx] #aurora{opacity:1 !important;overflow:hidden !important}
+/* ② 先清空所有旧特效层，再按 data-fx 精确开启（覆盖 39 处主题硬耦合） */
+body[data-fx] #aurora .au-bgx:not(.au-bgimg),
+body[data-fx] #aurora .au-orb,
+body[data-fx] #aurora .au-ring{opacity:0 !important}
+body[data-fx~="aurora"] #aurora .au-orb{opacity:calc(var(--fx-strength) * .92) !important}
+body[data-fx~="aurora"] #aurora .au-ring{opacity:calc(var(--fx-strength) * .5) !important}
+body[data-fx~="rain"]   #aurora .au-rain{opacity:calc(var(--fx-strength) * .9) !important}
+body[data-fx~="grid"]   #aurora .au-grid{opacity:calc(var(--fx-strength) * .6) !important}
+body[data-fx~="stars"]  #aurora .au-stars{opacity:calc(var(--fx-strength) * .85) !important}
+body[data-fx~="scan"]   #aurora .au-scan{opacity:calc(var(--fx-strength) * .5) !important}
+body[data-fx~="wave"]   #aurora .au-wave{opacity:calc(var(--fx-strength) * .65) !important}
+body[data-fx~="meteor"] #aurora .au-meteor{opacity:calc(var(--fx-strength)) !important}
+body[data-fx~="bubble"] #aurora .au-bubble{opacity:calc(var(--fx-strength) * .8) !important}
+body[data-fx~="caustic"] #aurora .au-caustic{opacity:calc(var(--fx-strength) * .7) !important}
+body[data-fx~="sheen"]  #aurora .au-sheen{opacity:calc(var(--fx-strength) * .75) !important}
+body[data-fx~="film"]   #aurora .au-film{opacity:calc(var(--fx-strength) * .5) !important}
+body[data-fx~="sunset"] #aurora .au-sunset{opacity:calc(var(--fx-strength) * .8) !important}
+body[data-fx~="paper"]  #aurora .au-paper{opacity:calc(var(--fx-strength) * .4) !important}
+body[data-fx~="ink"]    #aurora .au-ink{opacity:calc(var(--fx-strength) * .45) !important}
+
+/* ③ 手机端：从 display:none 改为降密度（不再一刀切隐藏） */
+@media(max-width:760px){
+  body[data-fx] #aurora,body[data-fx] .au-orb,body[data-fx] .au-ring,
+  body[data-fx] .au-bgx,body[data-fx] .au-ripple{display:block !important}
+  body[data-fx] #aurora{opacity:.7 !important}
+  /* 降密度：粒子数与模糊减半，保证低端机流畅 */
+  body[data-fx] .au-rain i:nth-child(n+9){display:none !important}
+  body[data-fx] .au-stars i:nth-child(n+7){display:none !important}
+  body[data-fx] .fx-sakura i:nth-child(n+13){display:none !important}
+}
+
+/* ④ 新建特效：樱花飘落（DOM 由 JS 注入，纯 CSS 动画） */
+.fx-sakura{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;z-index:8;
+  transition:opacity .5s ease}
+body[data-fx~="sakura"] .fx-sakura{opacity:var(--fx-strength) !important}
+.fx-sakura i{position:absolute;top:-6%;left:var(--sl,10%);
+  width:var(--fs,12px);height:var(--fs,12px);
+  border-radius:80% 0 80% 0;
+  background:linear-gradient(135deg,#ffe4ec,#fda4af 55%,#fb7185);
+  box-shadow:inset 0 0 2px rgba(255,255,255,.55),0 2px 5px rgba(244,114,182,.28);
+  opacity:.9;animation:fxSakuraFall var(--sd,12s) linear infinite;
+  will-change:transform}
+@keyframes fxSakuraFall{
+  0%{transform:translate3d(0,-12vh,0) rotate(0deg);opacity:0}
+  7%{opacity:.9}
+  88%{opacity:.75}
+  100%{transform:translate3d(14vw,112vh,0) rotate(560deg);opacity:0}
+}
+
+/* ⑤ 新建特效：胶片颗粒（noise，用伪元素避免新 DOM） */
+body[data-fx~="noise"] #aurora::after{content:'';position:absolute;inset:0;z-index:7;pointer-events:none;
+  opacity:calc(var(--fx-strength) * .16);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+
+/* ⑥ 速度控制：把 --fx-speed 乘入主要动画时长 */
+body[data-fx] .au-rain i{animation-duration:calc(var(--sl-t,8s) / var(--fx-speed)) !important}
+body[data-fx] .au-stars i{animation-duration:calc(var(--tw,3.5s) / var(--fx-speed)) !important}
+body[data-fx] .au-meteor i{animation-duration:calc(var(--mt,5s) / var(--fx-speed)) !important}
+body[data-fx] .fx-sakura i{animation-duration:calc(var(--sd,12s) / var(--fx-speed)) !important}
+body[data-fx] #aurora .au-orb{animation-duration:calc(24s / var(--fx-speed)) !important}
+
+/* ⑦ 动效降级：尊重系统"减少动态" */
+@media(prefers-reduced-motion:reduce){
+  body[data-fx] .fx-sakura i,
+  body[data-fx] #aurora .au-orb,
+  body[data-fx] #aurora .au-rain i,
+  body[data-fx] #aurora .au-stars i,
+  body[data-fx] #aurora .au-meteor i{animation:none !important}
+  body[data-fx] .fx-sakura i{top:20%;opacity:.5 !important}
+}
+
+/* ⑧ 特效面板 UI */
+.v43-fx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
+.v43-fx-chip{position:relative;padding:11px 9px;border:1px solid var(--v3-line,rgba(255,255,255,.14));
+  border-radius:11px;cursor:pointer;user-select:none;transition:.18s ease;
+  background:var(--v3-glass,rgba(24,28,44,.5));text-align:center;font-size:12px}
+.v43-fx-chip:hover{transform:translateY(-2px)}
+.v43-fx-chip.on{border-color:var(--v3-accent,#8b5cf6);
+  box-shadow:0 0 0 2px var(--v3-accent-soft,rgba(139,92,246,.14)),0 6px 18px rgba(0,0,0,.25)}
+.v43-fx-chip .ic{font-size:19px;display:block;margin-bottom:5px}
+.v43-fx-chip .on-mark{position:absolute;top:4px;right:6px;font-size:10px;color:var(--v3-accent,#8b5cf6)}
+.v43-fx-range{width:100%;accent-color:var(--v3-accent,#8b5cf6)}
 </style>
 </head>
 
@@ -55562,10 +55654,12 @@ function richSessCard(s){
     +'<span class="t">'+svFmt(s.dur_sec)+'</span></div>';
   var barMeta='<div class="sv-meta"><span id="sv-'+sid+'-pct">'+pct+'% 已播</span><span id="sv-'+sid+'-left">剩余 '+svRem(s.left_sec)+'</span></div>';
   var sidAttr=JSON.stringify(sid);
+  // ★ v4.3.0 P2：片名优先 MT 整理后的完整文件名（用户「片名用 MT 那种命名」）
+  var dispTitle=s.mt_full_name||s.item_name||'—';
   return '<div class="sv-card" id="svcard-'+sid+'">'
     +cover
     +'<div class="sv-body">'
-      +'<div class="sv-title">'+esc(s.item_name||'—')+'</div>'
+      +'<div class="sv-title" title="'+esc(s.path||dispTitle)+'">'+esc(dispTitle)+'</div>'
       +'<div class="sv-badges">'+stateBadge+srvBadge+epBadge+devPill+'</div>'
       +(s.type?'<div class="sv-type">'+esc(s.type)+'</div>':'')
       +bar+barMeta+grid
@@ -55585,17 +55679,33 @@ function v3SessInstHtml(d){
     :Object.keys(byServer).map(function(k){return {key:k,name:k==='emby'?'KFC':k==='emby_adult'?'KFC2':k,
       playing:(byServer[k]||{}).playing||0, n:(byServer[k]||{}).n||0, online:true};});
   if(!inst.length) return '<div class="sub">当前无播放会话（真实数据）</div>';
-  return inst.map(function(x){
+  // ★ v4.3.0 P2：动态实例数（用户绑定几台就出几张卡，不写死双实例）
+  var _pal=['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
+  var cards=inst.map(function(x,i){
     var dot=x.online?(x.n?'#22c55e':'#64748b'):'#ef4444';
     var txt=x.online?(x.n?x.n+' 位用户正在观看':'在线 · 暂无观看'):'实例离线';
-    return '<div class="sv-inst'+(x.online?'':' off')+'">'
+    var acc=_pal[i%_pal.length];
+    // 单实例库的精确统计（电影/剧集/集数/用户），来自 /api/emby/servers
+    var sv0=srv[i]||{};
+    var mf=(sv0.movie!=null?sv0.movie:null), sf=(sv0.series!=null?sv0.series:null);
+    var ef=(sv0.episode!=null?sv0.episode:null), uf=(sv0.user_n!=null?sv0.user_n:null);
+    var stat4='';
+    if(mf!=null||sf!=null||ef!=null||uf!=null){
+      stat4='<div class="sv-grid" style="margin-top:8px;grid-template-columns:repeat(4,1fr)">'
+        +[['用户',uf],['电影',mf],['剧集',sf],['集数',ef]].map(function(p){
+            return '<div class="sv-cell"><div class="v">'+esc(String(p[1]!=null?p[1]:'—'))+'</div><div class="s">'+p[0]+'</div></div>';
+          }).join('')+'</div>';
+    }
+    return '<div class="sv-inst'+(x.online?'':' off')+'" style="border-left:3px solid '+acc+'">'
       +'<span class="sv-dot" style="background:'+dot+';box-shadow:0 0 8px '+dot+'"></span>'
       +'<div class="sv-inst-name">'+esc(String(x.name))+'</div>'
       +'<div class="sv-inst-sub">'+(x.online?'<span style="color:'+(x.n?'#22c55e':'#8194ad')+'">'+txt+'</span>':'<span style="color:#ef4444">'+txt+'</span>')+'</div>'
       +'<div class="sv-inst-stat"><div class="n">'+x.n+'</div><div class="l">会话</div></div>'
       +'<div class="sv-inst-stat"><div class="n" style="color:#22c55e">'+x.playing+'</div><div class="l">播放中</div></div>'
+      +stat4
       +'</div>';
-  }).join('');
+  });
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">'+cards.join('')+'</div>';
 }
 
 function v3SessListHtml(d){
@@ -55609,7 +55719,7 @@ function v3SessListHtml(d){
 function v3Sessions(d){
   var sess=d.sess||{};
   window.__ovSessLastD=d;
-  return '<div class="v3-panel"><h3>👁 实时播放 · 按实例 <span class="sub" style="font-weight:400">双实例独立 · 每秒自动刷新</span></h3>'
+  return '<div class="v3-panel"><h3>👁 实时播放 · 按实例 <span class="sub" style="font-weight:400">按绑定实例自动派生 · 每秒刷新 · MT 完整文件名</span></h3>'
     +'<div id="v3_sessions_inst">'+v3SessInstHtml(d)+'</div>'
     +'<div id="v3_sessions_list">'+v3SessListHtml(d)+'</div>'
     +(sess.err?'<div class="sub" style="color:var(--v3-warn);font-size:10px;margin-top:6px">接口提示：'+esc(String(sess.err)).slice(0,80)+'</div>':'')
@@ -55663,6 +55773,28 @@ function v3SessEnsureCss(){
     +'.sv-inst-stat .n{font-size:18px;font-weight:800;color:var(--txt);font-variant-numeric:tabular-nums}'
     +'.sv-inst-stat .l{font-size:9px;color:var(--sub)}'
     +'.sv-empty{padding:14px;text-align:center;color:var(--sub);font-size:12px}';
+  // ★ v4.3.0 P2：液态玻璃质感覆盖（保留结构，只升级材质）
+  st.textContent += ''
+    +'.sv-card{background:linear-gradient(150deg,rgba(30,38,62,.62),rgba(48,36,72,.55)) !important;'
+    +'backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);'
+    +'border:1px solid rgba(255,255,255,.16) !important;'
+    +'box-shadow:0 14px 44px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.25) !important;'
+    +'position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}'
+    +'.sv-card::before{content:" ";position:absolute;inset:0;pointer-events:none;z-index:0;'
+    +'background:linear-gradient(125deg,rgba(255,255,255,.14),transparent 28%,transparent 72%,rgba(255,255,255,.05))}'
+    +'.sv-card>*{position:relative;z-index:1}'
+    +'.sv-card:hover{transform:translateY(-2px);box-shadow:0 20px 52px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28) !important}'
+    +'.sv-inst{background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.03)) !important;'
+    +'backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);'
+    +'border:1px solid rgba(255,255,255,.15) !important;'
+    +'box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:transform .18s ease}'
+    +'.sv-inst:hover{transform:translateY(-1px)}'
+    +'.sv-title{color:#f4f7fc !important}'
+    +'@media(max-width:760px){'
+    +'.sv-card{padding:10px !important;gap:9px !important;margin:8px 0 !important}'
+    +'.sv-poster{width:88px !important;height:130px !important}'
+    +'.sv-grid{grid-template-columns:repeat(2,1fr) !important}'
+    +'.sv-detail{font-size:10px !important}}';
   document.head.appendChild(st);
 }
 function v3SessStartTick(){
@@ -56093,6 +56225,7 @@ function v2RenderThemeCenter(){
         <input type="checkbox" id="v2_trans" onchange="v2SetPref('v3_transparent',this.checked?'0':'1')"></label>
       <button class="btn" onclick="v2ResetTheme()">↺ 恢复默认（Liquid Glass）</button>
     </div>
+    ${typeof fxPanelHTML==='function'?fxPanelHTML():''}
   </div>`;
 }
 function v2SetPref(k,v){try{localStorage.setItem(k,v);}catch(e){}v2ThemeSet(v2ThemeGet(),false);}
@@ -56293,6 +56426,101 @@ async function v3DCLoad(){
       return orig.apply(this,arguments);
     };
   }
+})();
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   v4.3.0 P1 · 特效引擎 JS（localStorage: mh_fx）
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  const FX=[
+    {id:'sakura', n:'樱花飘落', ic:'🌸'},
+    {id:'rain',   n:'雨滴透镜', ic:'🌧️'},
+    {id:'aurora', n:'极光流动', ic:'✨'},
+    {id:'stars',  n:'星空闪烁', ic:'⭐'},
+    {id:'grid',   n:'科技网格', ic:'▦'},
+    {id:'scan',   n:'扫描线',   ic:'📺'},
+    {id:'wave',   n:'波浪',     ic:'🌊'},
+    {id:'meteor', n:'流星',     ic:'☄️'},
+    {id:'bubble', n:'气泡',     ic:'🫧'},
+    {id:'caustic',n:'焦散光',   ic:'💠'},
+    {id:'sheen',  n:'流光',     ic:'⚡'},
+    {id:'noise',  n:'胶片颗粒', ic:'🎞️'},
+    {id:'paper',  n:'纸纹',     ic:'📄'},
+    {id:'ink',    n:'水墨',     ic:'🖌️'},
+    {id:'sunset', n:'夕阳',     ic:'🌅'},
+    {id:'film',   n:'电影黑边', ic:'🎬'},
+  ];
+  window.FX_LIST=FX;
+  const DEF={on:['sakura','aurora'],strength:1,speed:1};
+  function fxGet(){
+    try{const j=JSON.parse(localStorage.getItem('mh_fx')||'null');
+      if(j&&Array.isArray(j.on))return{on:j.on,strength:j.strength||1,speed:j.speed||1};}
+    catch(e){}
+    return JSON.parse(JSON.stringify(DEF));
+  }
+  window.fxGet=fxGet;
+  function fxEnsureSakura(){
+    if(document.querySelector('.fx-sakura'))return;
+    const a=document.getElementById('aurora'); if(!a)return;
+    const d=document.createElement('div'); d.className='fx-sakura';
+    let h='';
+    for(let i=0;i<20;i++){
+      const l=(Math.random()*96).toFixed(1);
+      const del=(Math.random()*16).toFixed(1);
+      const dur=(9+Math.random()*8).toFixed(1);
+      const sz=(8+Math.random()*11).toFixed(0);
+      h+='<i style="--sl:'+l+'%;--sd:'+dur+'s;--fs:'+sz+'px;animation-delay:-'+del+'s"></i>';
+    }
+    d.innerHTML=h; a.appendChild(d);
+  }
+  function fxApply(cfg){
+    cfg=cfg||fxGet();
+    const on=(cfg.on||[]).filter(id=>FX.some(x=>x.id===id));
+    document.body.setAttribute('data-fx',on.join(' '));
+    document.body.style.setProperty('--fx-strength',String(cfg.strength||1));
+    document.body.style.setProperty('--fx-speed',String(cfg.speed||1));
+    if(on.indexOf('sakura')>=0)fxEnsureSakura();
+    try{localStorage.setItem('mh_fx',JSON.stringify({on:on,strength:cfg.strength||1,speed:cfg.speed||1}));}catch(e){}
+  }
+  window.fxApply=fxApply;
+  window.fxToggle=function(id){
+    const c=fxGet(), i=c.on.indexOf(id);
+    if(i>=0)c.on.splice(i,1); else c.on.push(id);
+    fxApply(c);
+    if(typeof v2RenderTheme==='function')v2RenderTheme();
+    if(typeof toast==='function')toast('特效已更新：'+id,'ok');
+  };
+  window.fxSetRange=function(k,v){
+    const c=fxGet(); c[k]=Number(v)/100; fxApply(c);
+    const el=document.getElementById('v43_'+k+'_val'); if(el)el.textContent=Math.round(Number(v))+'%';
+  };
+  window.fxReset=function(){fxApply(JSON.parse(JSON.stringify(DEF)));
+    if(typeof v2RenderTheme==='function')v2RenderTheme();
+    if(typeof toast==='function')toast('特效已恢复默认（樱花+极光）','ok');};
+
+  // 主题中心内渲染特效面板（供 v2RenderThemeCenter 调用）
+  window.fxPanelHTML=function(){
+    const c=fxGet();
+    return '<h3 style="margin:20px 0 10px">✨ 视觉特效（可多选叠加 · 与主题独立）</h3>'
+      +'<div class="sub" style="margin:-4px 0 10px">选中的特效会叠加在当前主题之上，手机端自动降密度。共 '+FX.length+' 种。</div>'
+      +'<div class="v43-fx-grid">'
+      +FX.map(x=>'<div class="v43-fx-chip '+(c.on.indexOf(x.id)>=0?'on':'')+'" onclick="fxToggle(\''+x.id+'\')">'
+        +'<span class="ic">'+x.ic+'</span>'+x.n
+        +(c.on.indexOf(x.id)>=0?'<span class="on-mark">✓</span>':'')+'</div>').join('')
+      +'</div>'
+      +'<div style="margin-top:14px;max-width:520px;display:grid;gap:12px">'
+      +'<label style="display:block"><b>特效强度 <span id="v43_strength_val">'+Math.round((c.strength||1)*100)+'%</span></b>'
+      +'<input class="v43-fx-range" type="range" min="20" max="150" value="'+Math.round((c.strength||1)*100)+'" oninput="fxSetRange(\'strength\',this.value)"></label>'
+      +'<label style="display:block"><b>动画速度 <span id="v43_speed_val">'+Math.round((c.speed||1)*100)+'%</span></b>'
+      +'<input class="v43-fx-range" type="range" min="40" max="200" value="'+Math.round((c.speed||1)*100)+'" oninput="fxSetRange(\'speed\',this.value)"></label>'
+      +'<button class="btn" onclick="fxReset()">↺ 恢复默认特效（樱花 + 极光）</button>'
+      +'</div>';
+  };
+
+  // 启动即应用（DOMContentLoaded 或立即）
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>fxApply());
+  else fxApply();
 })();
 </script>
 
