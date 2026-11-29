@@ -23358,6 +23358,8 @@ Q2F_DEFAULT_SETTINGS = {
     'mt_after': False,       # 全部完成后自动创建 MT 任务组
     'notify': True,          # 完成后 TG 播报
     'keep_days': 30,         # 记录保留天数
+    'multipart': True,       # ★ v4.2.25 多连接分片下载（夸克限速时提速~4倍）
+    'parts': 6,              # ★ v4.2.25 分片数（实测6路甜点，12路触发降速）
     'delete_after': True,    # ★ 转换成功投递 115 后，自动删除夸克网盘源文件（开放平台 API 直删，不经 App 回收站）
     'src': Q2F_SRC, 'dst': Q2F_DST, 'cd2': Q2F_CD2, 'mt': Q2F_MT_SRC,
 }
@@ -23663,6 +23665,149 @@ def _q2f_err_kind(msg):
     return 'other'
 
 
+def q2f_download_multipart(raw, part, size, key, on_progress, nparts=6):
+    """★ v4.2.25：6 路 Range 分片并发下载 → 合并成 part。
+    返回 (ok, msg)。支持取消/暂停/停滞；各分片 .part.sN 独立，可重入续传。"""
+    import urllib.request
+    import threading
+    try:
+        n = max(1, min(8, int(nparts or 6)))
+        chunk = (size + n - 1) // n
+        segs = [part + '.s%d' % i for i in range(n)]
+        limits = []
+        try:
+            limits = [float(q2f_state()['settings'].get('speed_limit') or 0) * 1048576 / n] * n
+        except Exception:
+            limits = [0] * n
+        progress = [0] * n      # 各分片已下字节
+        errs = [None] * n
+        done_evt = threading.Event()
+
+        def worker(i):
+            try:
+                st = i * chunk
+                en = min(size - 1, st + chunk - 1)
+                if st > en:
+                    progress[i] = 0
+                    return
+                cur = 0
+                if os.path.exists(segs[i]):
+                    cur = os.path.getsize(segs[i])
+                    if cur > (en - st + 1):
+                        os.remove(segs[i]); cur = 0
+                    progress[i] = cur
+                if cur >= en - st + 1:
+                    return
+                rq = urllib.request.Request(
+                    raw, headers={'Range': 'bytes=%d-%d' % (st + cur, en),
+                                  'User-Agent': 'Mozilla/5.0'})
+                mode = 'ab' if cur > 0 else 'wb'
+                resp = urllib.request.urlopen(rq, timeout=30)
+                last_t = time.time()
+                with resp as r, open(segs[i], mode) as f:
+                    while not done_evt.is_set():
+                        if key in _q2f_cancel:
+                            done_evt.set(); return
+                        while _q2f_paused.is_set():
+                            time.sleep(0.5)
+                            if done_evt.is_set(): return
+                        b = r.read(1024 * 256)
+                        if not b: break
+                        f.write(b); f.flush()
+                        cur += len(b); progress[i] = cur
+                        if limits[i] > 0:
+                            want = len(b) / limits[i]
+                            gap = time.time() - last_t
+                            if want > gap: time.sleep(min(want - gap, 3))
+                        last_t = time.time()
+            except Exception as e:
+                errs[i] = e
+                done_evt.set()
+
+        ths = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(n)]
+        for t in ths: t.start()
+        last_report = 0
+        while any(t.is_alive() for t in ths):
+            if key in _q2f_cancel:
+                done_evt.set()
+                for t in ths: t.join(timeout=5)
+                raise RuntimeError('__CANCELLED__')
+            xfer = sum(progress)
+            sp = _q2f_speed_push(key, xfer, size)
+            eta = ((size - xfer) / sp) if sp > 0 else 0
+            if time.time() - last_report > 1.5:
+                on_progress(xfer, sp, eta, size); last_report = time.time()
+            time.sleep(0.4)
+        for t in ths: t.join(timeout=5)
+        if any(errs):
+            raise IOError('分片下载失败: %s' % str(next(e for e in errs if e))[:80])
+        if key in _q2f_cancel:
+            raise RuntimeError('__CANCELLED__')
+        # 合并到 part（顺序拼接）
+        total = 0
+        with open(part, 'wb') as out:
+            for i in range(n):
+                if not os.path.exists(segs[i]):
+                    raise IOError('分片 %d 缺失' % i)
+                with open(segs[i], 'rb') as f:
+                    while True:
+                        b = f.read(1024 * 1024)
+                        if not b: break
+                        out.write(b); total += len(b)
+        if size > 0 and total != size:
+            os.remove(part)
+            raise IOError('分片合并大小不符 %d/%d' % (total, size))
+        for seg in segs:
+            try: os.remove(seg)
+            except Exception: pass
+        on_progress(total, 0, 0, size)
+        logger.info('[Q2F] multipart done: %d parts, %d bytes, %s', n, total, os.path.basename(part))
+        return True, '分片下载完成（%d 路）' % n
+    except Exception as e:
+        if str(e) == '__CANCELLED__':
+            raise
+        return False, str(e)[:100]
+
+
+def _q2f_after_download(it, key, rel, part, dst, on_progress):
+    """★ v4.2.25：下载完成后的落地段（put + 校验），分片/单连接共用。"""
+    try:
+        # V1.58 磁盘守门
+        try:
+            import shutil as _shutil
+            _need = max(0, int(it.get('size') or 0))
+            _free = _shutil.disk_usage(Q2F_TMP).free
+            if _need > 0 and _free < _need:
+                return False, '磁盘空间不足', False
+        except Exception:
+            pass
+        def _up_prog(sent, total):
+            try:
+                st = q2f_state(); cur = st['items'].get(key)
+                if cur:
+                    cur['up_progress'] = round(sent * 100.0 / total, 1) if total else 0
+                    cur['msg'] = '直传 115 中 %d%% · 已传 %s' % (cur['up_progress'], _q2f_fmt(sent))
+                    q2f_save(st)
+            except Exception:
+                pass
+        _pok, _pmsg, _pvpath = q2f_put_to_115(part, rel, _up_prog)
+        if not _pok:
+            return False, _pmsg, False
+        try:
+            _verify = q2f_api('POST', '/api/fs/get', {'path': dst, 'password': ''}, t=20)
+            _vd = (_verify.get('data') or {}) if isinstance(_verify, dict) else {}
+            _final = int(_vd.get('size') or 0)
+            if _verify.get('code') != 200 or (it['size'] > 0 and _final != it['size']):
+                return False, '落地校验失败：115 大小 %d/%d（未删源）' % (_final, it['size']), False
+        except Exception as _ve:
+            return False, '落地校验异常：%s' % str(_ve)[:60], False
+        try: os.remove(part)
+        except Exception: pass
+        return True, '已 OpenList 直传并校验 115 落地（%s）' % dst, False
+    except Exception as e:
+        return False, str(e)[:130], False
+
+
 def q2f_fetch_one(it, on_progress):
     """下载单文件并投递 CD2；返回 (ok, msg, rapid)。支持取消/暂停/限速。"""
     try:
@@ -23705,6 +23850,19 @@ def q2f_fetch_one(it, on_progress):
                     os.remove(part); start = 0
         except Exception:
             start = 0
+        # ★ v4.2.25：新任务走 6 路分片；旧 part 断点(start>0)沿用单连接续传，不打断
+        _mp_on = bool(q2f_state()['settings'].get('multipart', True)) and start == 0 and it['size'] > 4 * 1024 * 1024
+        if _mp_on:
+            _np = int(q2f_state()['settings'].get('parts') or 6)
+            _mok, _mmsg = q2f_download_multipart(raw, part, it['size'], key, on_progress, _np)
+            if not _mok:
+                return False, _mmsg, False
+            got = os.path.getsize(part)
+            if it['size'] > 0 and got != it['size']:
+                os.remove(part)
+                return False, '下载大小不符 %d/%d' % (got, it['size']), False
+            # 分片下载完成 → 直接跳到 put 落地（跳过下面单连接下载段）
+            return _q2f_after_download(it, key, rel, part, dst, on_progress)
         req = urllib.request.Request(raw, headers={'User-Agent': 'Mozilla/5.0'})
         if start > 0:
             req.add_header('Range', 'bytes=%d-' % start)
@@ -23762,33 +23920,7 @@ def q2f_fetch_one(it, on_progress):
         if it['size'] > 0 and got != it['size']:
             os.remove(part)
             return False, '下载大小不符 %d/%d' % (got, it['size']), False
-        # ★ V1.57 OpenList 直传：put 同步落地，不再写 CD2 FUSE（那个容器内写不上传）
-        def _up_prog(sent, total):
-            try:
-                st = q2f_state(); cur = st['items'].get(key)
-                if cur:
-                    cur['up_progress'] = round(sent * 100.0 / total, 1) if total else 0
-                    cur['msg'] = '直传 115 中 %d%% · 已传 %s' % (cur['up_progress'], _q2f_fmt(sent))
-                    q2f_save(st)
-            except Exception:
-                pass
-        _pok, _pmsg, _pvpath = q2f_put_to_115(part, rel, _up_prog)
-        if not _pok:
-            return False, _pmsg, False
-        # 落地强校验：115 可见 + 大小一致（put 同步落地，fs/get 立即确认，杜绝假成功+误删源）
-        try:
-            _verify = q2f_api('POST', '/api/fs/get', {'path': dst, 'password': ''}, t=20)
-            _vd = (_verify.get('data') or {}) if isinstance(_verify, dict) else {}
-            _final = int(_vd.get('size') or 0)
-            if _verify.get('code') != 200 or (it['size'] > 0 and _final != it['size']):
-                return False, '落地校验失败：115 大小 %d/%d（未删源，下轮重试）' % (_final, it['size']), False
-        except Exception as _ve:
-            return False, '落地校验异常：%s（未删源）' % str(_ve)[:60], False
-        try:
-            os.remove(part)   # 直传成功后删本地临时文件
-        except Exception:
-            pass
-        return True, '已 OpenList 直传并校验 115 落地（%s）' % dst, False
+        return _q2f_after_download(it, key, rel, part, dst, on_progress)
     except Exception as e:
         if str(e) == '__CANCELLED__':
             return False, '__CANCELLED__', False
