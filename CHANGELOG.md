@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.0.0] - 2026-11-29 · 全局 N 实例架构（用户绑定自动派生到所有板块）
+
+> 用户诉求：实例数量不写死、按用户绑定为准，绑定后自动添加并同步到所有板块；所有自定义项由用户决定。规格 `docs/v5.0.0-ninstance-spec.md`（4表）。
+
+### 改动
+- **单一数据源**：新增 `/data/emby_instances.json` 注册表 + `emby_registry()`/`emby_registry_public()`/`emby_registry_save()`。内置 KFC/KFC2 始终兼容（**凭据零变更**：emby_key/emby_key2 原样），新增实例 key 存 `emby_key_<key>`。
+- **后端遍历**：`emby_instances()` 改读注册表；`containers()` 合并额外实例（既有 93 处 `containers()[key]` 代码自动支持 N 实例）；`_emby_inst_key`/`_emby_inst` 扩展；`emby_servers()` 实时实例 + 缓存键含实例数（新增实例立即生效）。
+- **新 API**：`GET /api/emby/instances`（安全视图，只回 has_key/masked）、`POST /api/emby/instances/save`、`POST /api/emby/instances/test`（连通性测试）。
+- **前端**：设置页新增「📺 媒体服务器绑定」卡片（列表/添加/测试/删除）；实时观看来源筛选条改遍历注册表（内置两家常驻+额外实例自动追加，循环配色）；v4.3.0 的实例卡/驾驶舱已是动态 map，自动接纳 N 台。
+- **不改** 93 处 KFC/KFC2 业务分支字面量（保留兼容，不删原功能）。
+
+### 实测（CDP + API）
+- 加第 3 台 `KFC3-TEST` → `/api/emby/instances` n=3、`/api/emby/servers` n=3（**自动派生成功**）→ 清空后 1:1 还原 n=2。
+- test API 错误 key → HTTP 401（正确拒绝，通路正常）。
+- CDP：0 JS 异常、`viewLen>0`、正常渲染、樱花+极光特效生效；截图确认 KFC/KFC2 卡与 MT 完整文件名显示。
+- 循环递归坑：`containers()`↔`emby_registry()` 互调 → `_emby_reg_default()` 改直读 cfg 规避。
+- 隐私守门 blocking=0（API 不回传明文 key）。
+
+### 前置
+- v4.3.1 修复了 v4.3.0 的白屏（主 script 闭合标签丢失），本版基于 v4.3.1 构建。
+
 ## [4.3.1] - 2026-11-29 · 热修：v4.3.0 白屏（主 script 闭合标签丢失）
 
 > 用户反馈「打不开」。CDP 实测定位：`SyntaxError: Unexpected token '<'` @ 行 56638，`viewLen=0`（白屏）。

@@ -242,6 +242,17 @@ def containers():
         if n:
             e['cname'] = n
         out[k] = e
+    # ★ v5.0.0：把注册表里的额外媒体服务器合并进来，
+    #   使所有用 containers()[key] 的既有代码自动支持 N 实例。
+    try:
+        for x in emby_registry():
+            k = x['key']
+            if k in out: continue
+            out[k] = {'name': x.get('name') or k, 'cname': x.get('cname') or ('emby-'+k),
+                      'addr': x.get('addr') or '', 'port': int(x.get('port') or 0),
+                      'group': 'media', 'hint': '用户绑定媒体服务器'}
+    except Exception:
+        pass  # 注册表未就绪时不影响既有双实例
     return out
 
 
@@ -9076,7 +9087,12 @@ _EMBY_IMG_KEYS = {'primary': 'Primary', 'backdrop': 'Backdrop',
 def _emby_inst(which):
     c = cfg()
     conf = containers().get(which) or containers()['emby']
-    key = c.get('emby_key' if which == 'emby' else 'emby_key2', '')
+    if which == 'emby':
+        key = c.get('emby_key', '')
+    elif which == 'emby_adult':
+        key = c.get('emby_key2', '')
+    else:
+        key = c.get('emby_key_' + which, '')  # ★ v5.0.0
     return conf['addr'], conf['port'], (key or '')
 
 
@@ -18981,17 +18997,111 @@ def emby_sessions():
 #   KFC2 = emby-adult  8896  ServerName=KFC2  v4.8.11.0  api_key  = cfg()['emby_key2']
 # 名字一律以 Emby 自己的 /emby/System/Info 的 ServerName 为准，**不写死、不猜**；
 # 拿不到 ServerName 时回落 CONTAINERS 注册表里的 name。
+# ══════════════════════════════════════════════════════════════════
+# ★★ v5.0.0 全局 N 实例注册表（用户绑定几台就派生几台，不写死双实例）
+#   文件 /data/emby_instances.json；不存在时回落内置两家（老用户零变更）。
+#   凭据零变更：emby/emby_adult 仍用 emby_key/emby_key2；新增实例用 emby_key_<key>。
+# ══════════════════════════════════════════════════════════════════
+EMBY_REG_FILE = os.environ.get('MT_EMBY_REG', '/data/emby_instances.json')
+_EMBY_REG_CACHE = {'t': 0, 'data': None}
+
+def _emby_reg_default():
+    # ★ v5.0.0：绝不调用 containers()（循环递归）。直接读 cfg。
+    c = cfg()
+    def _one(key, nm, short, cname_def):
+        d = _CONTAINERS_DEF.get(key, {})
+        addr = (c.get(key + '_addr') or '').strip() or d.get('addr', '')
+        port = (c.get(key + '_port') or '').strip() or d.get('port', 0)
+        cname = (c.get(key + '_cname') or '').strip() or cname_def
+        try: port = int(float(port))
+        except Exception: port = 0
+        return {'key': key, 'name': nm, 'short': short, 'addr': addr,
+                'port': port, 'cname': cname, 'enabled': True}
+    return [_one('emby', 'KFC', 'main', 'emby-main'),
+            _one('emby_adult', 'KFC2', 'adult', 'emby-adult')]
+
+def emby_registry(force=False):
+    """读取注册表（3s 缓存）。返回 N 项 list，永远至少含内置兼容两家。"""
+    now = time.time()
+    if not force and _EMBY_REG_CACHE['data'] is not None and now - _EMBY_REG_CACHE['t'] < 3:
+        return [dict(x) for x in _EMBY_REG_CACHE['data']]
+    items = []
+    try:
+        if os.path.isfile(EMBY_REG_FILE):
+            d = json.loads(io.open(EMBY_REG_FILE, encoding='utf-8').read())
+            arr = d.get('instances') if isinstance(d, dict) else d
+            if isinstance(arr, list):
+                for x in arr:
+                    if not isinstance(x, dict): continue
+                    k = str(x.get('key') or '').strip()
+                    if not k or k in ('emby', 'emby_adult'):  # 内置两家始终由 cfg 决定
+                        continue
+                    items.append({'key': k, 'name': str(x.get('name') or k),
+                                  'short': str(x.get('short') or ('s%d' % (len(items)+3))),
+                                  'addr': str(x.get('addr') or ''),
+                                  'port': int(x.get('port') or 0),
+                                  'cname': str(x.get('cname') or ('emby-'+k)),
+                                  'enabled': x.get('enabled', True) is not False})
+    except Exception:
+        pass
+    # 内置两家置顶（老行为零变更），额外实例追加
+    out = _emby_reg_default() + items
+    _EMBY_REG_CACHE['t'] = now; _EMBY_REG_CACHE['data'] = [dict(x) for x in out]
+    return out
+
+def emby_registry_public():
+    """对外安全视图：绝不回传明文 key。"""
+    c = cfg()
+    out = []
+    for x in emby_registry():
+        k = x['key']
+        key_val = (c.get('emby_key') if k == 'emby' else
+                   c.get('emby_key2') if k == 'emby_adult' else
+                   c.get('emby_key_' + k))
+        out.append(dict(x, has_key=bool(key_val), masked='********' if key_val else ''))
+    return out
+
+def emby_registry_save(items):
+    """保存额外实例（内置两家不写文件，只由 cfg 管）。"""
+    extra = []
+    for x in (items or []):
+        if not isinstance(x, dict): continue
+        k = str(x.get('key') or '').strip()
+        if not k or k in ('emby', 'emby_adult'): continue
+        extra.append({'key': k, 'name': str(x.get('name') or k),
+                      'short': str(x.get('short') or k),
+                      'addr': str(x.get('addr') or ''), 'port': int(x.get('port') or 0),
+                      'cname': str(x.get('cname') or ('emby-'+k)),
+                      'enabled': x.get('enabled', True) is not False})
+        # key 写入 cfg（凭据落 webcfg.json，隐私守门会脱敏）
+        if str(x.get('api_key') or '').strip():
+            c = cfg(); c['emby_key_' + k] = str(x['api_key']).strip()
+            try:
+                io.open(CFG, 'w', encoding='utf-8').write(json.dumps(c, ensure_ascii=False, indent=2))
+            except Exception:
+                pass
+    os.makedirs(os.path.dirname(EMBY_REG_FILE), exist_ok=True)
+    io.open(EMBY_REG_FILE, 'w', encoding='utf-8').write(
+        json.dumps({'instances': extra}, ensure_ascii=False, indent=2))
+    _EMBY_REG_CACHE['t'] = 0; _EMBY_REG_CACHE['data'] = None
+    return {'ok': True, 'n': len(extra) + 2}
+
 def emby_instances():
-    """生效的双 Emby 实例清单（v1.37：端口随配置走，不再写死）。
+    """生效的 N Emby 实例清单（v5.0.0：注册表驱动，内置两家兼容）。
 
     返回 [(key, short, port, dbname), ...]；端口为 '' 表示不读播放库。
     """
     _c = containers()
-    return [('emby', 'main', str(_c['emby']['port']), 'playback_reporting.db'),
-            ('emby_adult', 'adult', str(_c['emby_adult']['port']), None)]
+    out = [('emby', 'main', str(_c['emby']['port']), 'playback_reporting.db'),
+           ('emby_adult', 'adult', str(_c['emby_adult']['port']), None)]
+    for x in emby_registry():
+        if x['key'] in ('emby', 'emby_adult') or not x.get('enabled', True):
+            continue
+        out.append((x['key'], x['short'] or x['key'], str(x.get('port') or ''), None))
+    return out
 
 
-EMBY_INSTANCES = emby_instances()
+EMBY_INSTANCES = emby_instances()  # 顶层快照兼容旧代码；实时遍历请用 emby_instances()
 # playback_reporting.db 容器内路径（media-hub 已挂载 {{MH_VOL1}}/docker => /dockroot）
 # ★★ v1.37 S1：playback_reporting.db 容器内路径也配置化（各人挂载点/容器名不同）。
 #   <inst>_pr_db_path；留空则自动按 cname 猜（<dockroot>/<cname>/config/data/...）。
@@ -19017,7 +19127,10 @@ def _emby_inst_key(which):
     c = cfg()
     if which == 'emby':
         return c.get('emby_key') or EMBY_KEY_FB
-    return c.get('emby_key2') or ''
+    if which == 'emby_adult':
+        return c.get('emby_key2') or ''
+    # ★ v5.0.0：用户绑定的第 3+ 台
+    return c.get('emby_key_' + which) or '' ''
 
 
 def _emby_inst_http(which, path, params=None, t=10):
@@ -19086,7 +19199,9 @@ def emby_servers(force=False):
 
     缓存 12 秒：前端 2s 轮询，两个实例 × 4 个接口不能每 tick 全打一遍。
     """
-    ck = 'emby_servers'
+    # ★ v5.0.0：实例数参与缓存键 → 用户绑定新实例后立即重算，不再吃旧快照
+    _insts = emby_instances()
+    ck = 'emby_servers_v5_' + str(len(_insts))
     now = time.time()
     if (not force) and ck in EMBY_RO_CACHE and now - EMBY_RO_CACHE[ck][0] < 12:
         return EMBY_RO_CACHE[ck][1]
@@ -19095,15 +19210,15 @@ def emby_servers(force=False):
                                                 'episode': 0, 'user_n': 0, 'playing': 0},
            'err': ''}
     try:
-        with ThreadPoolExecutor(max_workers=2) as ex:
-            res = list(ex.map(lambda t: _emby_inst_stats(t[0], t[1]), EMBY_INSTANCES))
+        with ThreadPoolExecutor(max_workers=max(2, len(_insts))) as ex:
+            res = list(ex.map(lambda t: _emby_inst_stats(t[0], t[1]), _insts))
         out['servers'] = res
         for r in res:
             for f in ('movie', 'series', 'episode', 'user_n', 'playing'):
                 out['total'][f] += int(r.get(f) or 0)
         if not any(r['ok'] for r in res):
             out['ok'] = False
-            out['err'] = '两个 Emby 均不可达'
+            out['err'] = '所有 Emby 实例均不可达'
     except Exception as e:
         out['ok'] = False
         out['err'] = str(e)[:120]
@@ -29387,6 +29502,9 @@ class H(BaseHTTPRequestHandler):
         # ★ v1.21 双 Emby 实例（KFC + KFC2，名字与数字全取真实值）
         if p == '/api/emby/servers':
             return self._j(emby_servers(force=(q1('force', '0') == '1')))
+        # ★★ v5.0.0：全局 N 实例注册表（用户绑定）
+        if p == '/api/emby/instances':
+            return self._j({'ok': True, 'instances': emby_registry_public()})
         # ★ v1.21 播放数据明细（按用户/日期/类型筛选 + TMDB/图片/画质/设备）
         if p == '/api/emby/plays':
             return self._j(emby_plays(q=q1('q'), user=q1('user'),
@@ -30451,6 +30569,26 @@ class H(BaseHTTPRequestHandler):
             return self._j(mg_test_push())
 
 
+        # ★★ v5.0.0：保存 / 测试用户绑定的媒体服务器
+        if u.path == '/api/emby/instances/save':
+            return self._j(emby_registry_save(b.get('instances') or []))
+        if u.path == '/api/emby/instances/test':
+            which = str(b.get('key') or '')
+            addr = str(b.get('addr') or ''); port = int(b.get('port') or 0)
+            key = str(b.get('api_key') or '')
+            if not addr or not port or not key:
+                return self._j({'ok': False, 'msg': '地址/端口/API Key 必填'})
+            try:
+                st, resp = hreq(addr, port, 'GET',
+                                '/emby/System/Info?api_key=' + urllib.parse.quote(key),
+                                None, None, 8)
+                if st == 200:
+                    info = json.loads(resp)
+                    return self._j({'ok': True, 'name': info.get('ServerName') or '',
+                                    'version': info.get('Version') or ''})
+                return self._j({'ok': False, 'msg': 'HTTP %s' % st})
+            except Exception as ee:
+                return self._j({'ok': False, 'msg': sanitize_err(ee, 120)})
         if u.path == '/api/emby/imgfix':
             jid = submit('emby_imgfix', emby_imgfix,
                          b.get('items') or [],

@@ -25169,10 +25169,18 @@ function ovSessBuildFilter(){
   const opt=(v,lab,n,tone)=>'<button class="btn sm'+(OVS.srv===v?' acc':'')+'" '
     +'onclick="ovSessSetFilter(\''+v+'\')" '+(tone?('style="border-color:'+tone+'"'):'')+'>'
     +lab+' <b style="font-variant-numeric:tabular-nums">'+n+'</b></button>';
-  // ★ KFC2 常驻：用户明确要「单独列一个 KFC2 播放列表」，即使此刻 0 人在播也要能看到入口
-  bar.innerHTML=opt('','全部',nAll,'')
-    +opt('emby','🎬 KFC',cnt['emby']||0,'')
-    +opt('emby_adult','🔞 KFC2',cnt['emby_adult']||0,'');
+  // ★★ v5.0.0：来源筛选条按用户绑定的 N 实例自动生成（内置两家常驻，额外实例追加）
+  let h=opt('','全部',nAll,'');
+  const _regs=(typeof vwRegGet==='function')?vwRegGet():[];
+  const _pal=['','#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
+  _regs.forEach((x,i)=>{
+    const tone=_pal[(i+1)%_pal.length];
+    const lab=(i===0?'🎬 ':(i===1?'🔞 ':'📺 '))+esc(x.name||x.key);
+    h+=opt(x.key,lab,cnt[x.key]||0,tone);
+  });
+  // 兜底：注册表未就绪时仍显示内置两家
+  if(!_regs.length){h+=opt('emby','🎬 KFC',cnt['emby']||0,'')+opt('emby_adult','🔞 KFC2',cnt['emby_adult']||0,'');}
+  bar.innerHTML=h;
   ovSessApplyFilter();
 }
 function ovSessSetFilter(v){ OVS.srv=(OVS.srv===v?'':v); ovSessBuildFilter(); }
@@ -41737,6 +41745,25 @@ async function renderSettings(){
   v.innerHTML=`
 
     <div class="hint" style="margin-bottom:14px">⚙️ <b>控制中心 · 设置</b> —— 所有凭据存在宿主机本地配置文件，保存即生效不外传。改<b>机器人凭据</b>后相关功能（备份私发等）自动启用。</div>
+    <div class="card" id="vwServersCard" style="margin-bottom:14px"><h3>📺 媒体服务器绑定 <span class="sp"></span>
+        <button class="btn sm" onclick="vwServerRefresh()">↻ 刷新</button></h3>
+      <div class="sub">内置 KFC / KFC2 始终存在（凭据零变更）；绑定的第 3 台起自动派生到实时观看、排行榜、筛选条、播报等所有板块。</div>
+      <div id="vwServersList" style="margin-top:10px"><span class="sub">读取中…</span></div>
+      <div id="vwServerForm" style="margin-top:12px;display:none;padding:12px;border:1px solid var(--line);border-radius:10px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="vws_name" placeholder="名称（如 KFC3）" style="flex:1;min-width:140px">
+          <input id="vws_addr" placeholder="地址（如 192.168.x.x）" style="flex:1;min-width:160px">
+          <input id="vws_port" type="number" placeholder="端口（如 8097）" style="width:110px">
+          <input id="vws_key" type="password" placeholder="Emby API Key" style="flex:1;min-width:180px">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn acc" onclick="vwServerAdd()">测试并添加</button>
+          <button class="btn" onclick="document.getElementById('vwServerForm').style.display='none'">取消</button>
+          <span class="sub" id="vws_msg" style="align-self:center"></span>
+        </div>
+      </div>
+      <button class="btn sm" style="margin-top:10px" onclick="document.getElementById('vwServerForm').style.display='block'">➕ 添加媒体服务器</button>
+    </div>
 
     <div class="card"><h3>🔐 授权与账户 <span class="sp"></span>
 
@@ -56862,6 +56889,75 @@ async function v3DCLoad(){
   };
   window.mtjRefresh();
   setInterval(window.mtjRefresh,15000);
+})();
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   v5.0.0 全局 N 实例注册表面板
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  var REG=null;
+  window.vwRegGet=function(){return REG||[];};
+  function fetchReg(){
+    return apiGet('/api/emby/instances',0).then(function(d){
+      REG=(d&&d.instances)||[];
+      renderList();
+      return REG;
+    }).catch(function(){REG=[];return REG;});
+  }
+  window.vwServerRefresh=fetchReg;
+  function renderList(){
+    var box=document.getElementById('vwServersList');if(!box)return;
+    if(!REG.length){box.innerHTML='<span class="sub">读取失败</span>';return;}
+    var pal=['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
+    box.innerHTML='<div style="display:grid;gap:8px">'+REG.map(function(x,i){
+      var built=(x.key==='emby'||x.key==='emby_adult');
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-left:3px solid '+pal[i%pal.length]+';border-radius:10px">'
+        +'<b>'+esc(x.name||x.key)+'</b>'
+        +'<span class="sub">'+(x.addr?esc(x.addr)+':'+esc(x.port):'默认地址')+'</span>'
+        +'<span class="tag '+(x.has_key?'ok':'')+'">'+(x.has_key?'已配置 Key':'未配置 Key')+'</span>'
+        +(built?'<span class="tag">内置</span>':'<button class="btn sm" onclick="vwServerDel(\''+esc(x.key)+'\')">删除</button>')
+        +'</div>';
+    }).join('')+'</div>';
+  }
+  window.vwServerAdd=function(){
+    var name=document.getElementById('vws_name').value.trim();
+    var addr=document.getElementById('vws_addr').value.trim();
+    var port=document.getElementById('vws_port').value.trim();
+    var key=document.getElementById('vws_key').value.trim();
+    var msg=document.getElementById('vws_msg');
+    if(!name||!addr||!port||!key){msg.textContent='四项必填';return;}
+    msg.textContent='测试中…';
+    apiPost('/api/emby/instances/test',{key:'tmp',addr:addr,port:port,api_key:key}).then(function(t){
+      if(!t||!t.ok){msg.textContent='测试失败：'+(t&&t.msg||'未知');return;}
+      var k='emby_'+Date.now().toString(36);
+      var items=(REG||[]).filter(function(x){return x.key!=='emby'&&x.key!=='emby_adult';})
+        .map(function(x){return {key:x.key,name:x.name,short:x.short,addr:x.addr,port:x.port,cname:x.cname,enabled:x.enabled};});
+      items.push({key:k,name:name,short:'s'+(items.length+3),addr:addr,port:port,
+                  cname:'emby-'+k,enabled:true,api_key:key});
+      msg.textContent='保存中…';
+      apiPost('/api/emby/instances/save',{instances:items}).then(function(r){
+        if(!r||!r.ok){msg.textContent='保存失败';return;}
+        document.getElementById('vws_name').value='';document.getElementById('vws_key').value='';
+        document.getElementById('vwServerForm').style.display='none';
+        fetchReg();
+        if(typeof toast==='function')toast('已添加 '+name+'，所有板块自动派生','ok');
+        if(typeof renderCurrent==='function')renderCurrent();
+      });
+    });
+  };
+  window.vwServerDel=function(key){
+    var items=(REG||[]).filter(function(x){return x.key!=='emby'&&x.key!=='emby_adult'&&x.key!==key;})
+      .map(function(x){return {key:x.key,name:x.name,short:x.short,addr:x.addr,port:x.port,cname:x.cname,enabled:x.enabled};});
+    apiPost('/api/emby/instances/save',{instances:items}).then(function(){fetchReg();});
+  };
+  // 设置页渲染后挂载：轮询等卡片出现
+  var tries=0;
+  var timer=setInterval(function(){
+    if(document.getElementById('vwServersCard')){fetchReg();clearInterval(timer);}
+    if(++tries>60)clearInterval(timer);
+  },500);
 })();
 </script>
 
