@@ -23639,10 +23639,28 @@ def q2f_put_to_115(part, rel, on_progress=None):
         conn.close()
         obj = json.loads(body)
         if obj.get('code') != 200:
-            return False, 'OpenList 直传失败: %s' % str(obj.get('message'))[:80]
+            return False, 'OpenList 直传失败: %s' % str(obj.get('message'))[:80], ''
         return True, '已 OpenList 直传 115', vpath
     except Exception as e:
         return False, 'OpenList 直传异常: %s' % str(e)[:100], ''
+
+
+def _q2f_err_kind(msg):
+    """★ v4.2.23：失败根因分类，供前端筛选/自动重试决策。"""
+    m = (msg or '').lower()
+    if 'not enough values' in m or 'unpack' in m:
+        return 'code_bug'
+    if 'timed out' in m or 'timeout' in m or '超时' in m or '停滞' in m:
+        return 'timeout'
+    if '取直链' in m or '无直链' in m or 'raw_url' in m:
+        return 'badlink'
+    if '直传失败' in m or 'storage not found' in m or 'code 10002' in m:
+        return 'upload'
+    if '落地校验' in m or '落地大小' in m or '大小不符' in m:
+        return 'verify'
+    if 'cancelled' in m or '__cancel' in m:
+        return 'cancelled'
+    return 'other'
 
 
 def q2f_fetch_one(it, on_progress):
@@ -23883,6 +23901,7 @@ def q2f_worker():
                     cur['msg'] = '失败（第 %d/%d 次重试排队）：%s' % (cur['retry'], maxr, msg)
                 else:
                     cur['status'] = 'failed'
+                    cur['err_kind'] = _q2f_err_kind(msg)   # ★ v4.2.23 根因分类
                     st['history'] = ([dict(rel=cur['rel'], size=cur['size'], ok=False,
                                            duration=cur['duration'], ts=cur['finished'],
                                            began_at=cur.get('began_at') or '',
@@ -23920,6 +23939,33 @@ def q2f_worker():
                             logger.warning('[Q2F] auto MT failed: %s', _e)
             except Exception as _e:
                 logger.warning('[Q2F] auto MT check: %s', _e)
+            # ★ v4.2.23 队列全清后 game bot 私聊通知（notify 设置开关，每批只发一次）
+            try:
+                _st3 = q2f_state()
+                _all_done3 = bool(_st3['items']) and all(
+                    x.get('status') in ('done', 'failed', 'cancelled')
+                    for x in _st3['items'].values())
+                _ndone = sum(1 for x in _st3['items'].values() if x.get('status') == 'done')
+                _nfail = sum(1 for x in _st3['items'].values() if x.get('status') == 'failed')
+                _sig3 = max([x.get('finished') or 0 for x in _st3['items'].values()] or [0])
+                if (_all_done3 and _st3['settings'].get('notify')
+                        and _sig3 and _sig3 != (_st3.get('notify_ts') or 0)):
+                    _st3['notify_ts'] = _sig3
+                    q2f_save(_st3)
+                    _txt = ("📦 <b>夸克→115 转换完成</b>\n\n"
+                            "✅ 成功：<b>%d</b> 个\n❌ 失败：<b>%d</b> 个\n"
+                            "🕐 完成时间：%s\n💾 落地：%s\n"
+                            "源夸克文件已按设置删除（不经回收站）。"
+                            % (_ndone, _nfail,
+                               time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(_sig3)),
+                               Q2F_DST))
+                    try:
+                        _tg_owner(_txt)
+                        logger.info('[Q2F] completion notified: done=%d fail=%d', _ndone, _nfail)
+                    except Exception as _ne:
+                        logger.warning('[Q2F] notify failed: %s', _ne)
+            except Exception as _e:
+                logger.warning('[Q2F] notify check: %s', _e)
             _q2f_speed.pop(key, None)
         except Exception as e:
             logger.warning('[Q2F] worker: %s', e)
@@ -24113,6 +24159,26 @@ def q2f_mt_create():
         return {'ok': False, 'msg': str(e)[:160]}
 
 
+def _q2f_source_poster(rel):
+    """★ v4.2.23：从源文件同目录找截图做封面回退（走 /api/fs/raw 或 tmdbimg 同域代理）。
+    返回前端可用的图片 URL；找不到返回 ''。"""
+    try:
+        import urllib.parse
+        d = os.path.dirname(rel or '').rstrip('/')
+        if not d:
+            return ''
+        base = (cfg().get('q2f_ol_base') or Q2F_OL).rstrip('/')
+        for cand in ('字幕截图.png', '年糕的腾讯频道.jpg', 'poster.png', '封面.jpg', 'cover.jpg'):
+            vp = Q2F_SRC.rstrip('/') + '/' + d + '/' + cand
+            r = q2f_api('POST', '/api/fs/get', {'path': vp, 'password': ''}, t=10)
+            if r.get('code') == 200 and int((r.get('data') or {}).get('size') or 0) > 0:
+                # 通过面板的 /api/q2f/img 代理取图（避免直连 OpenList 跨域/鉴权）
+                return '/api/q2f/img?path=' + urllib.parse.quote(vp, safe='')
+        return ''
+    except Exception:
+        return ''
+
+
 def q2f_meta(rel):
     """★ V1.56：从转换文件路径剥出片名 → TMDB 查海报/年份/评分/ID（带缓存，失败不影响主流程）。"""
     try:
@@ -24145,17 +24211,22 @@ def q2f_meta(rel):
                     found = (rs[0], kind); break
             if found: break
         if not found:
-            # ★ 失败不缓存：TMDB 代理偶发不通，代理恢复后应能重试而非永久"未匹配"
+            # ★ v4.2.23 封面双保险：TMDB 未匹配时回退用源截图(字幕截图.png/腾讯频道.jpg)
+            _fb = _q2f_source_poster(rel)
+            if _fb:
+                return {'ok': True, 'query': key, 'title': key, 'poster': _fb,
+                        'source': '源截图', 'msg': 'TMDB 未匹配，已用源截图'}
             return {'ok': False, 'msg': 'TMDB 未匹配/代理暂不可用', 'query': key,
-                    'hint': 'TMDB 走软路由代理，代理恢复后自动显示'}
+                    'hint': 'TMDB 代理恢复后自动显示；源目录也无截图'}
         r0, kind = found
         title = r0.get('title') or r0.get('name') or key
         out = {'ok': True, 'query': key, 'tmdb_id': r0.get('id'),
                'title': title, 'type': kind,
                'year': (r0.get('release_date') or r0.get('first_air_date') or '')[:4],
                'vote': r0.get('vote_average'), 'overview': (r0.get('overview') or '')[:220],
-               'poster': ('/tmdbimg/t/p/w185' + r0['poster_path']) if r0.get('poster_path') else '',
-               'tmdb_url': 'https://www.themoviedb.org/%s/%s' % (kind, r0.get('id'))}
+               'poster': ('/tmdbimg/t/p/w185' + r0['poster_path']) if r0.get('poster_path') else _q2f_source_poster(rel),
+               'tmdb_url': 'https://www.themoviedb.org/%s/%s' % (kind, r0.get('id')),
+               'source': 'TMDB' if r0.get('poster_path') else '源截图'}
         with _Q2F_META_LOCK:
             _Q2F_META_CACHE[key] = out
         return out
@@ -24179,6 +24250,30 @@ def q2f_folder_stats():
         if st in a: a[st] += 1
         a['bytes'] += int(x.get('size') or 0)
     return {'folders': len(agg), 'detail': sorted(agg.values(), key=lambda z: -z['total'])}
+
+
+def _q2f_reconcile(items):
+    """★ v4.2.23 对账：源清单 vs 落地校验，返回缺失清单，保证一个不缺。"""
+    try:
+        done = [x for x in items if x.get('status') == 'done']
+        not_done = [x for x in items if x.get('status') not in ('done', 'cancelled')]
+        # 逐项核对 115 落地（只查 done 项，轻量）
+        missing, verified = [], 0
+        for x in done:
+            vp = Q2F_DST.rstrip('/') + '/' + (x.get('rel') or '').lstrip('/')
+            r = q2f_api('POST', '/api/fs/get', {'path': vp, 'password': ''}, t=12)
+            d = (r.get('data') or {}) if isinstance(r, dict) else {}
+            sz = int(d.get('size') or 0)
+            if r.get('code') == 200 and sz > 0:
+                verified += 1
+            else:
+                missing.append({'rel': x.get('rel'), 'size': x.get('size'), 'why': '115 不可见'})
+        return {'src_total': len(items), 'done': len(done), 'verified': verified,
+                'missing': missing, 'pending': len(not_done),
+                'ok': len(missing) == 0,
+                'checked_at': time.strftime('%Y-%m-%d %H:%M:%S')}
+    except Exception as e:
+        return {'ok': False, 'error': str(e)[:80]}
 
 
 def q2f_status():
@@ -24227,6 +24322,7 @@ def q2f_status():
             'src': Q2F_SRC, 'dst': Q2F_DST, 'cd2': Q2F_CD2, 'mt': Q2F_MT_SRC,
             'settings': s['settings'], 'stats': s['stats'], 'disk': disk,
             'folder_stats': q2f_folder_stats(),
+            'reconcile': _q2f_reconcile(items),
             'total': len(items), 'done': len(done), 'running': len(running),
             'queued': len(queued), 'failed': len(by('failed')),
             'cancelled': len(by('cancelled')), 'paused_cnt': len(by('paused')),
@@ -29664,6 +29760,23 @@ class H(BaseHTTPRequestHandler):
             return self._j(q2f_status())
         if p.startswith('/api/q2f/meta'):
             return self._j(q2f_meta(q1('rel', '')))
+        if p == '/api/q2f/img':
+            # ★ v4.2.23 源截图代理：OpenList raw_url → 图片二进制（封面双保险回退）
+            try:
+                import urllib.request as _ur
+                _ip = q1('path', '')
+                _ig = q2f_api('POST', '/api/fs/get', {'path': _ip, 'password': ''}, t=15)
+                _iraw = ((_ig.get('data') or {}).get('raw_url') or '') if isinstance(_ig, dict) else ''
+                if not _iraw:
+                    return self._s(404, b'no raw', 'text/plain')
+                _ibase = (cfg().get('q2f_ol_base') or Q2F_OL).rstrip('/')
+                _iraw = _iraw.replace('http://127.0.0.1:5244', _ibase)
+                _ireq = _ur.Request(_iraw, headers={'User-Agent': 'Mozilla/5.0'})
+                _idata = _ur.urlopen(_ireq, timeout=20).read()
+                _ict = 'image/png' if _ip.lower().endswith('.png') else 'image/jpeg'
+                return self._s(200, _idata, _ict)
+            except Exception as _ie:
+                return self._s(200, b'', 'image/png')
         if p == '/api/memguard/status':
 
             return self._j(mg_snapshot())
