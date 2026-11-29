@@ -24341,9 +24341,23 @@ def q2f_status():
 def q2f_loop():
     threading.Thread(target=q2f_worker, daemon=True).start()
     time.sleep(8)
+    _stall_watch = {}   # key -> (bytes_xfer, last_check_ts)
     while True:
         try:
             s = q2f_state()
+            _now = time.time(); _rescued = False
+            for _k, _v in list(s['items'].items()):
+                if _v.get('status') != 'running':
+                    _stall_watch.pop(_k, None); continue
+                _bx = int(_v.get('bytes_xfer') or 0); _pv = _stall_watch.get(_k)
+                if not _pv or _bx > _pv[0]:
+                    _stall_watch[_k] = (_bx, _now)
+                elif _now - _pv[1] >= 300:
+                    _v.update({'status': 'queued', 'priority': 9, 'msg': '停滞救援：5分钟无增长，重置续传(part保留)'})
+                    _stall_watch[_k] = (_bx, _now); _rescued = True
+                    logger.warning('[Q2F] stall rescue: %s', (_v.get('rel') or '')[:50])
+            if _rescued:
+                q2f_save(s)
             if s['settings'].get('auto', True):
                 q2f_scan()
         except Exception as e:
