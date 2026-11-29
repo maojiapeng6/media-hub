@@ -34455,6 +34455,7 @@ async function renderCvConsole(){
     +'<div class="nd-split">'
       +ndCard('🧾 运行日志 · Run Log','<div class="row" style="gap:6px;margin-bottom:8px" id="cv_logfilter"></div><div class="nd-log" id="cv_log"></div>')
       +ndCard('⚡ 秒传机制 · Rapid Upload','<div class="nd-note" id="cv_note"></div>')
+      +ndCard('🔍 文件同一性对比','<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn sm acc" onclick="cvCompareRun()">开始对比 CK vs 115</button><span class="nd-mini" id="cv_cmp_hint">按「精确字节+头尾256KB哈希」判定是否同一文件</span></div><div id="cv_cmp"></div>')
       +ndCard('📋 文件对账','<div class="nd-note" id="cv_reconcile"></div>')
     +'</div>'
     +'<div class="nd-split">'
@@ -34612,6 +34613,65 @@ function cvMediaWallRender(d){
     if(cached){ _cvPaintMeta(card,cached,t); return; }
     cvMetaOne(f.folder).then(m=>_cvPaintMeta(document.getElementById('cv_mc_'+cvHash(t)),m,t));
   });
+}
+let CV_CMP={running:false,done:false,rows:[]};
+async function cvCompareRun(){
+  if(CV_CMP.running)return;
+  CV_CMP.running=true; CV_CMP.done=false;
+  const box=document.getElementById('cv_cmp');
+  const hint=document.getElementById('cv_cmp_hint');
+  if(box)box.innerHTML='<div class="nd-mini">对比中…（每个文件取头尾各 256KB 算哈希，请稍候）</div>';
+  if(hint)hint.textContent='正在取样对比…';
+  // 取 CK 与 115 都有的候选文件（用队列 item 的 rel + 扫描源）
+  try{
+    const src=await apiGet('/api/q2f/source');
+    const files=((src&&src.files)||[]).map(f=>f.rel||'').filter(Boolean);
+    if(!files.length){ if(box)box.innerHTML='<div class="sub">夸克 CK 源下没有文件</div>'; CV_CMP.running=false; return; }
+    const rows=[]; CV_CMP.rows=rows;
+    for(let i=0;i<files.length;i++){
+      const rel=files[i];
+      if(box)box.innerHTML='<div class="nd-mini">对比中 '+ (i+1) +'/'+ files.length +'…</div>';
+      let r;
+      try{ r=await apiGet('/api/q2f/compare?rel='+encodeURIComponent(rel)); }
+      catch(e){ r={ok:false,detail:'请求失败'}; }
+      if(r&&r.ok&&(r.size_ck||r.size_115))rows.push(r);
+    }
+    CV_CMP.done=true;
+    cvCompareRender();
+  }catch(e){ if(box)box.innerHTML='<div class="sub">对比失败：'+esc(String(e).slice(0,80))+'</div>'; }
+  CV_CMP.running=false;
+}
+function cvCompareRender(){
+  const box=document.getElementById('cv_cmp'); if(!box)return;
+  const rows=CV_CMP.rows||[];
+  if(!rows.length){ box.innerHTML='<div class="sub">无可对比文件</div>'; return; }
+  const same=rows.filter(r=>r.same), diff=rows.filter(r=>!r.same&&r.size_115>0), miss=rows.filter(r=>!r.size_115);
+  let h='<div class="nd-mini" style="margin-bottom:8px">共 '+rows.length+' 个：'
+    +'<span style="color:#4ade80">相同 '+same.length+'</span> · '
+    +'<span style="color:#fca5a5">不同 '+diff.length+'</span> · 115缺失 '+miss.length+'</div>';
+  h+='<table class="nd-tbl"><thead><tr><th>文件</th><th>CK大小</th><th>115大小</th><th>头哈希</th><th>判定</th><th>操作</th></tr></thead><tbody>';
+  rows.forEach((r,i)=>{
+    const nm=esc((r.rel||'').split('/').pop());
+    const col=r.same?'#4ade80':(r.size_115?'#fca5a5':'#fbbf24');
+    const judge=r.same?'✅ 同一文件':(r.size_115?'❌ 不同':'⏳ 115缺失');
+    h+='<tr><td class="nd-mini" title="'+esc(r.rel||'')+'" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nm+'</td>'
+      +'<td>'+(r.size_ck||0)+'</td><td>'+(r.size_115||0)+'</td>'
+      +'<td class="nd-mini" style="font-size:10px">'+esc((r.head_ck||'')+'/'+(r.head_115||''))+'</td>'
+      +'<td style="color:'+col+'">'+judge+'</td>'
+      +'<td>'+(r.same?'<button class="btn sm" onclick="cvCompareDel('+i+')">删重复</button>':'—')+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  box.innerHTML=h;
+}
+async function cvCompareDel(idx){
+  const r=(CV_CMP.rows||[])[idx]; if(!r||!r.same)return;
+  if(!confirm('确定删除夸克端重复文件？\\n'+r.rel+'\\n\\n(115 端已确认同一文件，删除不可恢复)'))return;
+  try{
+    const res=await apiPost('/api/q2f/compare/del',{rels:[r.rel]});
+    alert((res&&res.msg)||'完成');
+    CV_CMP.rows[idx].same=false; CV_CMP.rows[idx].detail='已删除'; CV_CMP.rows[idx].size_ck=0;
+    cvCompareRender();
+  }catch(e){ alert('删除失败：'+String(e).slice(0,80)); }
 }
 function cvHash(s){ let h=0; for(let i=0;i<String(s).length;i++)h=(h*31+String(s).charCodeAt(i))|0; return 'm'+Math.abs(h); }
 function cvFoldersRender(d){

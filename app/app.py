@@ -24444,6 +24444,126 @@ def _q2f_source_poster(rel):
         return ''
 
 
+def _q2f_ck_sample(path, size, ranges):
+    """CK 端取样：/api/fs/link 拿 URL+Cookie，按 Range 取头尾字节算 SHA256。"""
+    import urllib.request, hashlib
+    try:
+        link = q2f_api('POST', '/api/fs/link', {'path': path, 'password': ''}, t=20)
+        ld = (link.get('data') or {}) if isinstance(link, dict) else {}
+        u = ld.get('url') or ''
+        hdr = ld.get('header') or {}
+        if not u:
+            return None, 'CK取直链失败:%s' % str(link.get('message'))[:50]
+        H = {}
+        for k, v in hdr.items():
+            H[k] = v[0] if isinstance(v, list) and v else str(v)
+        H['User-Agent'] = 'Mozilla/5.0'
+        out = {}
+        for label, (st, en) in ranges.items():
+            h = dict(H); h['Range'] = 'bytes=%d-%d' % (st, en)
+            rq = urllib.request.Request(u, headers=h)
+            r = urllib.request.urlopen(rq, timeout=25)
+            b = r.read(); r.close()
+            out[label] = hashlib.sha256(b).hexdigest()
+        return out, ''
+    except Exception as e:
+        return None, str(e)[:80]
+
+
+def _q2f_cd2_sample(path, size, ranges):
+    """115 端取样：CD2 挂载直读字节算 SHA256（绕开 115 CDN 签名绑定）。"""
+    import hashlib
+    try:
+        # rel → 115 OpenList 路径 → CD2 宿主机挂载路径
+        cp = Q2F_CD2.rstrip('/') + '/' + (path or '').lstrip('/')
+        # Q2F_CD2=/CloudNAS/115open/待整理/转换/夸克；容器内可读
+        if not os.path.exists(cp):
+            return None, 'CD2路径不存在:%s' % cp[-60:]
+        out = {}
+        with open(cp, 'rb') as f:
+            for label, (st, en) in ranges.items():
+                f.seek(st)
+                b = f.read(en - st + 1)
+                out[label] = hashlib.sha256(b).hexdigest()
+        return out, ''
+    except Exception as e:
+        return None, str(e)[:80]
+
+
+def q2f_compare(rel):
+    """★ v5.0.1：对比 CK 源与 115 目标是否同一文件。
+    三重判据=精确字节数 + 头256KB SHA256 + 尾256KB SHA256，全部一致才判 same。
+    返回 dict: rel/size_ck/size_115/head_ck/head_115/tail_ck/tail_115/same/detail。"""
+    try:
+        rel = (rel or '').lstrip('/')
+        ck_path = Q2F_SRC.rstrip('/') + '/' + rel
+        # 115 目标路径 → CD2 挂载相对路径（Q2F_DST 与 Q2F_CD2 后缀相同）
+        cd2_rel = rel
+        # 先取两端大小
+        g = q2f_api('POST', '/api/fs/get', {'path': ck_path, 'password': ''}, t=20)
+        size_ck = int(((g.get('data') or {}) if isinstance(g, dict) else {}).get('size') or 0)
+        cd2_path = Q2F_CD2.rstrip('/') + '/' + cd2_rel.lstrip('/')
+        try:
+            size_115 = os.path.getsize(cd2_path) if os.path.exists(cd2_path) else 0
+        except Exception:
+            size_115 = 0
+        if not size_ck or not size_115:
+            return {'ok': False, 'rel': rel, 'size_ck': size_ck, 'size_115': size_115,
+                    'same': False, 'detail': '源或目标不存在（CK=%d/115=%d）' % (size_ck, size_115)}
+        if size_ck != size_115:
+            return {'ok': True, 'rel': rel, 'size_ck': size_ck, 'size_115': size_115,
+                    'same': False, 'detail': '大小不同，非同一文件'}
+        # 大小一致 → 取样对比（头尾各 256KB）
+        N = 262144
+        ranges = {'head': (0, min(N, size_ck) - 1),
+                  'tail': (max(0, size_ck - N), size_ck - 1)}
+        hs_ck, e1 = _q2f_ck_sample(ck_path, size_ck, ranges)
+        hs_115, e2 = _q2f_cd2_sample(cd2_path, size_115, ranges)
+        if not hs_ck or not hs_115:
+            return {'ok': False, 'rel': rel, 'size_ck': size_ck, 'size_115': size_115,
+                    'same': False, 'detail': '取样失败 CK:%s 115:%s' % (e1, e2)}
+        same = (hs_ck['head'] == hs_115['head'] and hs_ck['tail'] == hs_115['tail'])
+        return {'ok': True, 'rel': rel, 'size_ck': size_ck, 'size_115': size_115,
+                'head_ck': hs_ck['head'][:16], 'head_115': hs_115['head'][:16],
+                'tail_ck': hs_ck['tail'][:16], 'tail_115': hs_115['tail'][:16],
+                'same': same,
+                'detail': '三重判据全一致（大小+头尾哈希）' if same else '头尾哈希不一致，非同一文件'}
+    except Exception as e:
+        return {'ok': False, 'rel': rel, 'same': False, 'detail': str(e)[:100]}
+
+
+def q2f_compare_del(rels):
+    """删除已判定 same 的 CK 重复源（只删显式传入的 rel，前端必须先 compare 确认）。"""
+    try:
+        if not isinstance(rels, list) or not rels:
+            return {'ok': False, 'msg': '缺少文件列表'}
+        # 安全：逐个再次校验 same，只有 same=true 才删（防前端伪造/状态变化）
+        deletable, kept = [], []
+        for rel in rels:
+            r = q2f_compare(rel)
+            if r.get('same'):
+                deletable.append((rel, r.get('size_ck') or 0))
+            else:
+                kept.append({'rel': rel, 'why': r.get('detail', '未通过校验')})
+        if not deletable:
+            return {'ok': False, 'msg': '无通过校验的文件', 'kept': kept}
+        s = q2f_state()
+        groups = {}
+        for rel, sz in deletable:
+            d = os.path.dirname(rel); n = os.path.basename(rel)
+            groups.setdefault(d, []).append(n)
+        done = 0
+        for d, names in groups.items():
+            r = q2f_api('POST', '/api/fs/remove',
+                        {'dir': Q2F_SRC.rstrip('/') + '/' + d, 'names': names}, t=40)
+            if r.get('code') == 200:
+                done += len(names)
+        return {'ok': True, 'msg': '已删除 %d 个夸克重复源' % done,
+                'deleted': [{'rel': r, 'size': sz} for r, sz in deletable], 'kept': kept}
+    except Exception as e:
+        return {'ok': False, 'msg': str(e)[:100]}
+
+
 def q2f_meta(rel):
     """★ V1.56：从转换文件路径剥出片名 → TMDB 查海报/年份/评分/ID（带缓存，失败不影响主流程）。"""
     try:
@@ -30078,6 +30198,8 @@ class H(BaseHTTPRequestHandler):
             return self._j(q2f_status())
         if p.startswith('/api/q2f/meta'):
             return self._j(q2f_meta(q1('rel', '')))
+        if p == '/api/q2f/compare':
+            return self._j(q2f_compare(q1('rel', '')))
         if p == '/api/q2f/img':
             # ★ v4.2.23 源截图代理：OpenList raw_url → 图片二进制（封面双保险回退）
             try:
@@ -31115,6 +31237,8 @@ class H(BaseHTTPRequestHandler):
             q2f_save(_s)
             return self._j({'ok': True, 'enabled': _s.get('enabled', True),
                             'msg': '自动监控已' + ('启用' if _s.get('enabled', True) else '停用')})
+        if u.path == '/api/q2f/compare/del':
+            return self._j(q2f_compare_del(b.get('rels') or []))
         if u.path == '/api/q2f/manual':
             return self._j(q2f_manual(b.get('rels') or [], dir_rels=b.get('dir_rels') or [], force=bool(b.get('force'))))
         if u.path == '/api/q2f/link':
