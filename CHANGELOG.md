@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.0.2] - 2026-11-30 · 修复自动监控 + Web 同步状态
+
+> 用户反馈：「为什么有新文件 OpenList 没有自动监控并移动」。根因=三个配置叠加：auto=False（上次防污染关的）+ paused=True（测试后没恢复）+ 看门狗与 ol_move 模式冲突。
+
+### 修复
+- **配置修复**：auto=True、paused=False、settings.src=/夸克ck（旧值/夸克是禁用挂载，虽不影响扫描但误导显示）；清理 9 个 failed 旧项（均已手动转移成功）。
+- **🚨 看门狗冲突修复**：q2f_loop 停滞救援基于 bytes_xfer，但 ol_move 模式下 copy 在 OpenList 后端、bytes_xfer 长期为 0 → 5 分钟误判停滞、任务反复重置永远无法完成。修复：ol_move 模式跳过看门狗，由 q2f_ol_move 自带 60 分钟超时兜底。
+- **msg 适配**：ol_move 模式 worker 显示「OpenList 移动中…」而非「正在下载…」。
+
+### Web 同步
+- `GET /api/q2f/status` 新增 `monitor` 字段：auto/paused/src/dst/mode/interval/last_scan_at/active。
+- 转换控制台顶部状态栏显示：自动监控状态 + 模式（OpenList移动/下载上传）+ 源目录 + 上次扫描时间。
+- 设置页新增 `ol_move` 开关 + 源目录说明；保存/恢复默认均含新项。
+
+### 实测（端到端闭环）
+- 自动扫描发现 2 个新文件（卧底厨神 3.mp4/4.mp4）→ 自动入队 → OpenList 复制到 115 → 校验 → 删夸克源 → 自动处理下一个，全链路无需人工。
+- 3.mp4 msg=「已 OpenList 复制到 115 并删除夸克源」，115 目标可见 1334650693 字节；无 part 文件（证明纯移动未下载）。
+- monitor.active=true、last_scan_at 实时更新；前后端标记在线、JS 4 块全过。
+
 ## [5.0.1] - 2026-11-30 · Web 文件同一性对比（取样哈希三重判据）
 
 > 用户诉求：「把取样对比做到 Web 里，对比两份文件是否同一个」。此前手动校验方法已验证（10/10 匹配），现固化为 Web 功能。

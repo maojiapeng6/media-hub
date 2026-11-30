@@ -34469,7 +34469,14 @@ async function cvLoad(){
   if(CUR!=='cv_console')return;
   const d=await ndStatus(); if(!d||!d.ok)return;
   const ha=document.getElementById('nd_hero_act');
-  if(ha)ha.innerHTML='<span class="nd-pill '+(d.paused?'off':(d.enabled?'ok':'off'))+'">'+(d.paused?'⏸ 队列已暂停':(d.enabled?'● 自动监控运行中':'○ 自动监控已停用'))+'</span>';
+  if(ha){
+    const m=d.monitor||{};
+    const on=!!m.active;
+    ha.innerHTML='<span class="nd-pill '+(on?'ok':'off')+'">'+(on?'● 自动监控运行中':(m.paused?'⏸ 队列已暂停':'○ 自动监控已停用'))+'</span>'
+      +'<span class="nd-pill que">模式 '+esc(m.mode||'?')+'</span>'
+      +'<span class="nd-pill">源 '+esc(m.src||'?')+'</span>'
+      +'<span class="nd-pill">上次扫描 '+esc(m.last_scan_at||'?')+'</span>';
+  }
   const hs=document.getElementById('nd_hero_stats');
   if(hs)hs.innerHTML='<span class="nd-pill que">队列 '+d.queued+'</span>'
     +'<span class="nd-pill run">进行 '+d.running+'</span>'
@@ -35011,7 +35018,8 @@ async function setLoad(){
   const d=await ndStatus(); if(!d||!d.ok)return;
   const s=d.settings||{}; window.__setD=d;
   const F=[
-    ['auto','自动监控','checkbox','定时扫描整个夸克网盘（含来自分享/夸克中转等所有目录）并自动入队，保留原目录结构；关闭后仅手动转换生效'],
+    ['auto','自动监控','checkbox','定时扫描 CK 网盘（/夸克ck）新文件并自动入队、自动移动到 115 对应目录；关闭后仅手动转换生效'],
+    ['ol_move','OpenList 直接移动模式','checkbox','开启=检测到新文件后由 OpenList 跨存储复制到 115、校验后删夸克源（不下载到本地，速度快）；关闭=回退到下载+上传老流程'],
     ['interval','扫描周期（秒）','number','后台发现新文件的间隔，最小 30 秒'],
     ['concurrency','并发转换数','number','同时下载的文件数，夸克限速建议 1–2'],
     ['speed_limit','限速（MB/s）','number','0 = 不限速；用于避免占满上行带宽'],
@@ -35034,13 +35042,14 @@ async function setLoad(){
     +'· <b>手动优先</b>：手动勾选的文件优先级为 5，高于自动发现的 0，先被转换。<br>'
     +'· <b>自愈</b>：落地文件大小与源不符会自动删除重传，杜绝截断文件被标记完成。<br>'
     +'· <b>暂停/取消</b>：暂停只冻结队列消费，不中断正在进行的下载；取消会中止当前下载并清理临时文件。<br>'
+    +'· <b>监控源</b>：固定为 /夸克ck（夸克 Cookie 挂载，速度优于已弃用的开放平台模式）；新文件自动跨存储移动到 115。<br>'
     +'· <b>凭据</b>：所有地址与令牌由运行时注入，设置页不保存任何密码或 Cookie。';
   const paths=document.getElementById('set_paths');
   if(paths){const P=[['监控源（OpenList）',d.src],['目标（OpenList 115）',d.dst],['CD2 落地路径',d.cd2],['MT 任务源',d.mt]];
     paths.innerHTML=P.map(x=>'<div class="row2"><span class="k">'+esc(x[0])+'</span><span class="v">'+esc(x[1])+'</span></div>').join('');}
 }
 async function setSave(btn){
-  const keys=['auto','interval','concurrency','speed_limit','retry','mt_after','notify','keep_days','delete_after'];
+  const keys=['auto','ol_move','interval','concurrency','speed_limit','retry','mt_after','notify','keep_days','delete_after'];
   const patch={};
   keys.forEach(k=>{const e=document.getElementById('set_'+k); if(!e)return;
     if(e.type==='checkbox')patch[k]=e.checked; else {let v=Number(e.value||0); if(k==='interval')v=Math.max(30,v); if(k==='concurrency')v=Math.max(1,Math.min(5,v)); patch[k]=v;}});
@@ -35051,7 +35060,7 @@ async function setSave(btn){
 }
 async function setDefaults(){
   if(!confirm('恢复全部转换设置为默认值？'))return;
-  const def={auto:true,interval:120,concurrency:1,speed_limit:0,retry:3,mt_after:false,notify:true,keep_days:30,delete_after:true};
+  const def={auto:true,ol_move:true,interval:120,concurrency:1,speed_limit:0,retry:3,mt_after:false,notify:true,keep_days:30,delete_after:true};
   try{const r=await apiPost('/api/q2f/action',{act:'settings',patch:def});toast(r.msg||'已恢复默认',r.ok?'ok':'err',3500);setLoad();}catch(e){toast('失败：'+e,'err',3500);}
 }
 

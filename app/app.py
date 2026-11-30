@@ -24090,7 +24090,7 @@ def q2f_worker():
             it['status'] = 'running'
             it['started'] = time.time()
             it['began_at'] = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(it['started']))
-            it['msg'] = '正在下载…'
+            it['msg'] = 'OpenList 移动中…' if s['settings'].get('ol_move') else '正在下载…'
             it['deleted_src'] = False
             q2f_save(s)
 
@@ -24707,6 +24707,13 @@ def q2f_status():
             'src': Q2F_SRC, 'dst': Q2F_DST, 'cd2': Q2F_CD2, 'mt': Q2F_MT_SRC,
             'settings': s['settings'], 'stats': s['stats'], 'disk': disk,
             'folder_stats': q2f_folder_stats(),
+            'monitor': {'auto': bool(s['settings'].get('auto', True)),
+                        'paused': bool(s.get('paused')),
+                        'src': Q2F_SRC, 'dst': Q2F_DST,
+                        'mode': 'OpenList移动' if s['settings'].get('ol_move') else '下载上传',
+                        'interval': s['settings'].get('interval') or 120,
+                        'last_scan_at': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(s.get('last_scan') or 0)) if s.get('last_scan') else '从未扫描',
+                        'active': bool(s['settings'].get('auto', True)) and not bool(s.get('paused'))},
             'reconcile': _q2f_reconcile(items),
             'total': len(items), 'done': len(done), 'running': len(running),
             'queued': len(queued), 'failed': len(by('failed')),
@@ -24731,8 +24738,11 @@ def q2f_loop():
         try:
             s = q2f_state()
             _now = time.time(); _rescued = False
+            _is_move = bool(s['settings'].get('ol_move'))
             for _k, _v in list(s['items'].items()):
                 if _v.get('status') != 'running':
+                    _stall_watch.pop(_k, None); continue
+                if _is_move:
                     _stall_watch.pop(_k, None); continue
                 _bx = int(_v.get('bytes_xfer') or 0); _pv = _stall_watch.get(_k)
                 if not _pv or _bx > _pv[0]:
