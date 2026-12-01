@@ -13644,7 +13644,28 @@ html,body{max-width:100vw;overflow-x:hidden}
 .ld-title{font-size:14px;font-weight:800;color:#f2f5fb;line-height:1.3;word-break:break-word;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ld-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+/* ★ v5.4：进度条流光动效 + 呼吸端点 */
 .ld-bar{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+.ld-bar .track{position:relative;height:9px}
+.ld-bar .fill{position:relative;overflow:hidden;box-shadow:0 0 12px rgba(34,211,238,.5)}
+.ld-bar .fill::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  transform:translateX(-100%);animation:ldShine 2.2s ease-in-out infinite}
+.ld-bar .fill::before{content:"";position:absolute;right:-3px;top:-2px;width:8px;height:13px;border-radius:50%;
+  background:#fff;box-shadow:0 0 10px 3px rgba(34,211,238,.9);animation:ldPulse 1.4s ease-in-out infinite}
+@keyframes ldShine{0%{transform:translateX(-100%)}60%,100%{transform:translateX(200%)}}
+@keyframes ldPulse{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+/* ★ v5.4：进度条下方百分比 + 剩余时分秒行 */
+.ld-progmeta{display:flex;align-items:center;gap:12px;margin-top:3px;font-size:10px;color:#9fb0c8;
+  font-variant-numeric:tabular-nums}
+.ld-progmeta .ld-pct{font-weight:800;color:#22d3ee}
+.ld-progmeta .ld-left{color:#fbbf24}
+/* ★ v5.4：图标徽标增强 */
+.ld-badge.ico{display:inline-flex;align-items:center;gap:4px}
+.ld-badge.ip{color:#7dd3fc;background:rgba(14,165,233,.12);border-color:rgba(14,165,233,.3)}
+.ld-badge.player{color:#c4b5fd;background:rgba(139,92,246,.14);border-color:rgba(139,92,246,.35)}
+.ld-foot .ico{opacity:.85;margin-right:3px}
+.ld-foot .meta-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ld-bar .track{flex:1;height:8px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
 .ld-bar .fill{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#22d3ee,#22c55e);
   box-shadow:0 0 10px rgba(34,197,94,.45);transition:width .8s linear}
@@ -57201,8 +57222,8 @@ async function v3DCLoad(){
     var br=pickQ(segs,/Mbps/i);
     var audio=pickQ(segs,/(Atmos|TrueHD|DTS|DDP|EAC3|AC3|FLAC|AAC)/i);
     var depth=pickQ(segs,/\d{1,2}bit/i);
-    // ★ v5.3.0：标题 = MT 整理完整文件名（用户明确要求）
-    var title=s.mt_full_name||s.item_name||'—';
+    // ★ v5.4.0：标题只用剧名（用户要求"显示个剧名就行"）；MT 完整名放"完整画质"行
+    var title=s.item_name||'—';
     // ★ v5.3.0：TG 主链接（用户名优先，其次数字 ID 走 tg://user?id=）
     var tgLink=s.tg_url||(s.tg?('tg://user?id='+s.tg):'');
     var tgName=s.tg_username?('@'+s.tg_username):(s.tg?('ID '+s.tg):'');
@@ -57224,10 +57245,12 @@ async function v3DCLoad(){
     }
     var poster=s.img?'<img class="ld-poster" src="'+esc(s.img)+'" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
       :'<div class="ld-ph">🎬</div>';
-    var badges='<span class="ld-badge '+(s.server_key==='emby_adult'?'kfc2':'kfc')+'">'+esc(s.server||'Emby')+'</span>'
-      +'<span class="ld-badge live">'+(s.paused?'⏸ 已暂停':'▶ 播放中')+'</span>'
-      +'<span class="ld-badge">'+(s.transcode?'⚙ 转码':'⇄ 直连原画')+'</span>'
-      +(s.ep?'<span class="ld-badge">'+esc(s.ep)+'</span>':'');
+    // ★ v5.4：徽标区图标化（实例/类型/状态/转码/集数）
+    var badges='<span class="ld-badge ico '+(s.server_key==='emby_adult'?'kfc2':'kfc')+'">📺 '+esc(s.server||'Emby')+'</span>'
+      +'<span class="ld-badge ico">'+(s.type==='电影'?'🎬':(s.type==='剧集'?'📽':'🎞'))+' '+esc(s.type||'影片')+'</span>'
+      +'<span class="ld-badge ico live">'+(s.paused?'⏸ 已暂停':'▶ 播放中')+'</span>'
+      +'<span class="ld-badge ico">'+(s.transcode?'⚙ 转码':'⇄ 直连原画')+'</span>'
+      +(s.ep?'<span class="ld-badge ico">#'+esc(s.ep)+'</span>':'');
     // ★ v5.2.0：画质 2×3 网格严格对齐参考图（分辨率/动态范围/色深/编码/音频/码率）
     var cells=[[res||'—','分辨率'],[dr||'—','动态范围'],
                [depth||'—','色深'],[codec||'—','编码'],
@@ -57235,9 +57258,13 @@ async function v3DCLoad(){
     var grid='<div class="ld-qgrid">'+cells.map(function(c){
       return '<div class="ld-qcell"><div class="v" title="'+esc(c[0])+'">'+esc(c[0])+'</div><div class="l">'+c[1]+'</div></div>';
     }).join('')+'</div>';
-    var bar='<div class="ld-bar"><span class="t">'+fmt(s.pos_sec)+'</span>'
-      +'<div class="track"><i class="fill" style="width:'+pct+'%"></i></div>'
-      +'<span class="t">'+fmt(s.dur_sec)+' · '+pct+'%</span></div>';
+    // ★ v5.4：进度条带 id 供每秒定时器更新；下方加百分比 + 剩余时分秒
+    var _sid=String(s.session_id||'');
+    var bar='<div class="ld-bar"><span class="t" id="ld_'+_sid+'_time">'+fmt(s.pos_sec)+'</span>'
+      +'<div class="track"><i class="fill" id="ld_'+_sid+'_fill" style="width:'+pct+'%"></i></div>'
+      +'<span class="t">'+fmt(s.dur_sec)+'</span></div>'
+      +'<div class="ld-progmeta"><span class="ld-pct" id="ld_'+_sid+'_pct">'+pct+'%</span>'
+      +'<span>⏱️ 剩余 <b class="ld-left" id="ld_'+_sid+'_left">'+fmt(s.left_sec||0)+'</b></span></div>';
     return '<div class="ld-session">'+poster+'<div style="min-width:0">'
       +'<div class="ld-title" title="'+esc(title)+'">'+esc(title)+'</div>'
       +'<div class="ld-meta">'+badges+'</div>'+bar+grid
@@ -57246,9 +57273,11 @@ async function v3DCLoad(){
       // ★ v5.3.0：完整画质行改为 MT 整理好的完整文件名
       +'<div class="ld-fullq"><b>完整画质</b> '+esc(String(s.mt_full_name||s.quality||'—'))+'</div>'
       +userHtml
-      +'<div class="ld-foot">'
-      +'<span>'+esc(s.client_ver||'')+(s.client_ver?' · ':'')+esc(s.ip||'—')+'</span>'
-      +'<span style="margin-left:auto">'+(s.left_sec!=null?('剩 '+fmt(s.left_sec)):'')+'</span></div>'
+      // ★ v5.4：播放器+版本+IP 全部置底，带图标；IP 用地球图标
+      +'<div class="ld-foot"><div class="meta-line">'
+      +'<span class="ld-badge ico player">📱 '+esc(s.client||'播放器')+(s.client_ver?(' v'+esc(s.client_ver)):'')+'</span>'
+      +'<span class="ld-badge ico ip">🌐 '+esc(s.ip||'—')+'</span>'
+      +'</div></div>'
       +'</div></div>';
   }
   function ldInstCard(sv,i){
@@ -57306,6 +57335,33 @@ async function v3DCLoad(){
       +'</div>';
     return '<div class="ld-wrap">'+left+right+'</div>';
   };
+  // ★★ v5.4：独立实时刷新（每秒拉 sessions，只改 ld 卡片动态节点，无闪烁）
+  var ldTimer=null, ldFetching=false;
+  function ldStartTick(){
+    if(ldTimer)clearInterval(ldTimer);
+    ldTimer=setInterval(ldTick, 1000);
+  }
+  function ldTick(){
+    if(ldFetching)return;
+    if(!document.querySelector('.ld-session'))return;   // 不在总览页则不打扰
+    ldFetching=true;
+    try{
+      apiGet('/api/emby/sessions?_t='+Date.now(),0).then(function(d){
+        ldFetching=false;
+        if(!d||!d.ok)return;
+        (d.sessions||[]).forEach(function(s){
+          var sid=String(s.session_id||''), pct=Math.max(0,Math.min(100,Math.round(s.pct||0)));
+          var f=document.getElementById('ld_'+sid+'_fill'); if(f)f.style.width=pct+'%';
+          var t=document.getElementById('ld_'+sid+'_time'); if(t)t.textContent=fmt(s.pos_sec||0);
+          var p=document.getElementById('ld_'+sid+'_pct'); if(p)p.textContent=pct+'%';
+          var l=document.getElementById('ld_'+sid+'_left'); if(l)l.textContent=fmt(s.left_sec||0);
+        });
+      }).catch(function(){ldFetching=false;});
+    }catch(e){ldFetching=false;}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ldStartTick);
+  else ldStartTick();
+
   // 背景层（一次性创建）
   function ensureBg(){
     if(document.getElementById('v51_livebg'))return;
