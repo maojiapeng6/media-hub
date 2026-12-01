@@ -13600,7 +13600,7 @@ body[data-livebg="1"] #v51_livebg{opacity:1}
   .ld-hd h3{font-size:12px}
   .ld-hd .sub{font-size:9px}}
 .ld-panel{position:relative;overflow:hidden;border-radius:18px;padding:14px;
-  background:linear-gradient(155deg,rgba(38,44,74,.62),rgba(26,30,54,.55));
+  background:linear-gradient(155deg,rgba(42,48,82,.58),rgba(28,32,60,.5));
   -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
   border:1px solid rgba(255,255,255,.16);
   box-shadow:0 18px 50px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.25)}
@@ -13653,7 +13653,32 @@ html,body{max-width:100vw;overflow-x:hidden}
 .ld-qcell{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:6px 8px;min-width:0}
 .ld-qcell .v{font-size:12px;font-weight:700;color:#e8eef7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ld-qcell .l{font-size:9px;color:#8194ad;margin-top:2px}
-.ld-foot{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:#9fb0c8;flex-wrap:wrap}
+/* ★ v5.3.0：用户身份行（头像 + 用户名/TG名/TGID，全部可点跳 TG） */
+.ld-user{display:flex;align-items:center;gap:7px;margin-top:8px;padding:7px 8px;
+  border-radius:10px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09)}
+.ld-ava{width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(56,189,248,.35),rgba(168,85,247,.35));
+  border:2px solid rgba(255,255,255,.22);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.ld-ava-ph{display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#e2e8f0;
+  width:34px;height:34px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(56,189,248,.35),rgba(168,85,247,.35));
+  border:2px solid rgba(255,255,255,.22)}
+.ld-user a{color:#7dd3fc;text-decoration:none;transition:.15s ease}
+.ld-user a:hover{color:#bae6fd;text-decoration:underline}
+.ld-uname{font-size:11.5px;font-weight:700;color:#e8eef7;line-height:1.35}
+.ld-tgline{font-size:9.5px;color:#9fb0c8;line-height:1.5}
+.ld-tgline a{color:#a78bfa}
+/* ★ v5.3.0：压缩空白（卡片/面板/网格更紧） */
+.ld-session{margin:7px 0 !important;padding:9px !important;gap:10px !important}
+.ld-panel{padding:11px !important}
+.ld-hd{margin-bottom:7px !important}
+.ld-title{font-size:13.5px !important}
+.ld-qgrid{gap:5px !important;margin-top:0}
+.ld-qcell{padding:5px 7px !important}
+.ld-fullq{margin-top:6px !important;padding:5px 7px !important;line-height:1.45 !important}
+.ld-detail{margin-top:5px !important;line-height:1.5 !important}
+.ld-bar{margin:6px 0 5px !important}
+.ld-foot{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:10px;color:#9fb0c8;flex-wrap:wrap}
 .ld-foot b{color:#e8eef7}
 /* 实例数据卡（KFC/KFC2） */
 .ld-inst{padding:12px;margin:10px 0;border-radius:15px;
@@ -57176,7 +57201,27 @@ async function v3DCLoad(){
     var br=pickQ(segs,/Mbps/i);
     var audio=pickQ(segs,/(Atmos|TrueHD|DTS|DDP|EAC3|AC3|FLAC|AAC)/i);
     var depth=pickQ(segs,/\d{1,2}bit/i);
+    // ★ v5.3.0：标题 = MT 整理完整文件名（用户明确要求）
     var title=s.mt_full_name||s.item_name||'—';
+    // ★ v5.3.0：TG 主链接（用户名优先，其次数字 ID 走 tg://user?id=）
+    var tgLink=s.tg_url||(s.tg?('tg://user?id='+s.tg):'');
+    var tgName=s.tg_username?('@'+s.tg_username):(s.tg?('ID '+s.tg):'');
+    var userHtml='';
+    if(tgLink){
+      userHtml='<div class="ld-user">'
+        +(s.user_avatar?'<img class="ld-ava" src="'+esc(s.user_avatar)+'" onerror="this.outerHTML=\'<div class=ld-ava-ph>'+esc((s.user||'?').slice(0,1))+'</div\'">'
+          :'<div class="ld-ava-ph">'+esc((s.user||'?').slice(0,1))+'</div>')
+        +'<div style="min-width:0"><div class="ld-uname"><a href="'+esc(tgLink)+'" target="_blank" title="打开 TG 主页">'+esc(s.user||'—')+' ↗</a></div>'
+        +'<div class="ld-tgline"><a href="'+esc(tgLink)+'" target="_blank" title="TG 用户名">'+esc(tgName||'未绑定 TG')+'</a>'
+        +(s.tg_username&&s.tg?(' · <a href="tg://user?id='+s.tg+'" title="TG ID">ID '+s.tg+'</a>'):'')
+        +'</div></div></div>';
+    }else{
+      userHtml='<div class="ld-user">'
+        +(s.user_avatar?'<img class="ld-ava" src="'+esc(s.user_avatar)+'" onerror="this.style.visibility=\'hidden\'">'
+          :'<div class="ld-ava-ph">'+esc((s.user||'?').slice(0,1))+'</div>')
+        +'<div style="min-width:0"><div class="ld-uname">'+esc(s.user||'—')+'</div>'
+        +'<div class="ld-tgline">未绑定 TG</div></div></div>';
+    }
     var poster=s.img?'<img class="ld-poster" src="'+esc(s.img)+'" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
       :'<div class="ld-ph">🎬</div>';
     var badges='<span class="ld-badge '+(s.server_key==='emby_adult'?'kfc2':'kfc')+'">'+esc(s.server||'Emby')+'</span>'
@@ -57198,11 +57243,12 @@ async function v3DCLoad(){
       +'<div class="ld-meta">'+badges+'</div>'+bar+grid
       // ★ v5.2.0：参考图底部三行 —— 大小·设备 / 完整画质 / 播放器·IP
       +'<div class="ld-detail">大小 <b>'+esc(s.size||'未知')+'</b> · 设备 <b>'+esc((s.device||'')+(s.client?(' '+s.client):'')||'—')+'</b></div>'
-      +'<div class="ld-fullq"><b>完整画质</b> '+esc(String(s.quality||'—'))+'</div>'
+      // ★ v5.3.0：完整画质行改为 MT 整理好的完整文件名
+      +'<div class="ld-fullq"><b>完整画质</b> '+esc(String(s.mt_full_name||s.quality||'—'))+'</div>'
+      +userHtml
       +'<div class="ld-foot">'
-      +'<b>'+esc(s.user||'—')+'</b>'+(s.tg_username?' @'+esc(s.tg_username):'')
-      +'<span style="margin-left:auto">'+esc(s.client_ver||'')+(s.client_ver?' · ':'')
-      +esc(s.ip||'—')+'</span></div>'
+      +'<span>'+esc(s.client_ver||'')+(s.client_ver?' · ':'')+esc(s.ip||'—')+'</span>'
+      +'<span style="margin-left:auto">'+(s.left_sec!=null?('剩 '+fmt(s.left_sec)):'')+'</span></div>'
       +'</div></div>';
   }
   function ldInstCard(sv,i){

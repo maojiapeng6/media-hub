@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.3.0] - 2026-12-01 · 实时观看用户身份完整化 + TG跳转 + 减空白
+
+> 用户要求：用户名/TG用户名/TGID 全部输出并带头像、点击跳 TG 主页、减少空白、完整画质用 MT 文件名、主题优化。
+
+### 改动
+- **后端**：`emby_sessions()` 复用现成 `_act_user_avatars(which)` 补 `user_avatar`（Emby Primary 走 `/embyimg` 代理，api_key 不外泄）+ `user_id`；补 `mt_full_name`（Path basename 去扩展名，线上此前被覆盖丢失）。
+- **前端会话卡**：新增 `.ld-user` 身份区——圆形头像（缺失回落首字母）+ 用户名（带 ↗）+ `@TG用户名` + `TGID`，三处均可点击跳 `https://t.me/<username>` 或 `tg://user?id=<id>`；「完整画质」行改用 MT 整理完整文件名；卡片 padding/margin/行高全面压缩减少空白；面板背景与边框微调提升玻璃质感。
+
+### 实测（CDP）
+- 0 JS 异常、viewLen=17330。
+- CDP 读文本：`lareina ↗` / `@lareinaqvq · ID 6725782274`；6 个 TG 链接正确（t.me + tg://user?id=）。
+- 头像：`naturalWidth=96,naturalHeight=96,visible` 真图加载成功；无 PrimaryImageTag 用户回落首字母。
+- MT 完整名：`甄嬛传.2011.S01E40.2160p.WEB-DL.Dolby Vision P5.10-bit.39.4Mbps.60fps.H265.AAC 2.0.CHDWEB`。
+- API 直测：`user_avatar=/embyimg/emby/users/<uid>/Primary?w=96` HTTP200 image/png 6249B。
+
+### 备注
+- 双仓库 HEAD/tag 已实机核实（git ls-remote）：v5.2.0 之前版本全部已推送，历史保留；状态卡"有未推送"是脚本误判（检测了其他仓）。
+- Go+Vue 全量重写方案与本轮无关：用户确认"升级=保留所有功能"，本版继续在现有 Python 单文件架构上增量升级。
+
 ## [5.2.0] - 2026-12-01 · 实时观看逐字段对齐参考图（补足详细度）
 
 > 用户反馈 v5.1.0「没有之前排版好，而且也不详细」。逐行重读参考图，补齐所有缺失字段。

@@ -18715,6 +18715,13 @@ def emby_sessions():
                     j.append(_x)
         if not j and _dead:
             out["err"] = "Emby 不可达：" + "、".join(_dead)
+        # ★★ v5.3.0：会话用户头像（复用排行榜现成的 /embyimg 代理，key 不外泄）
+        _AV_BY_INST = {}
+        for _wk in ('emby', 'emby_adult'):
+            try:
+                _AV_BY_INST[_wk] = _act_user_avatars(_wk) or {}
+            except Exception:
+                _AV_BY_INST[_wk] = {}
         rows = []
         for x in (j if isinstance(j, list) else []):
             if not isinstance(x, dict):
@@ -18933,6 +18940,10 @@ def emby_sessions():
                 "emby_web": ("http://%s:%s" % (containers().get(_seg, {}).get('addr'), containers().get(_seg, {}).get('port'))) if _seg in containers() else "",
                 "first_ts": int(first_ts),
                 "user": x.get("UserName") or "未知",
+                # ★ v5.3.0：用户头像（Emby Primary，走后端代理）+ UserId
+                "user_avatar": (_AV_BY_INST.get(x.get("_which") or "emby", {}).get(
+                    str(x.get("UserName") or "").lower()) or ""),
+                "user_id": str(x.get("UserId") or ""),
                 "tg": _tgm.get("tg") or 0,
                 "tg_username": _tgm.get("username") or "",
                 "tg_url": _tgm.get("url") or "",
