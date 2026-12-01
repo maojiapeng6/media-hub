@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.5.0] - 2026-12-01 · 播放器官方品牌图标 + 主题色彩动效
+
+> 用户要求播放器图标用官方图标、主题色彩动效优化。
+
+### 改动（纯前端增量）
+- **播放器品牌图标**：新增 `playerIcon(client)` 映射 Rex/SenPlayer/Infuse/VLC/Emby/Kodi/MX/nPlayer/MrMC 官方配色 SVG（内联 data-uri，零外部依赖、无 CORS）；未知播放器回落通用灰蓝图标。`playerLabel()` 去掉括号后缀。修复 `url("...")` 双引号与 style 属性冲突 bug（改无引号 `url(data:...)`）。
+- **主题色彩动效**：会话卡 5s 呼吸光晕(`ldGlow`)、播放状态绿点呼吸(`ldDot`)、标题渐变流光(`ldTitleShine`)。
+
+### 实测（CDP）
+- 干净 profile 0 异常；2 个播放器图标 background-image 均为 `url("data:image/svg+xml,...")` 正确渲染；截图确认彩色品牌图标（SenPlayer 紫/Rex 黑）。
+
 ## [5.4.0] - 2026-12-01 · 实时观看图标化 + 进度条每秒实时同步
 
 > 用户要求：加图标（地球IP/播放器）、剧名简显、播放器置底带版本、进度条动效+实时刷新+百分比+剩余时分秒。
