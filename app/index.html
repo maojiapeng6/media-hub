@@ -35150,20 +35150,56 @@ async function manSubmit(force,rels){
     if(r.ok){ MAN.sel.clear(); setTimeout(()=>{manLoad();},1200); }
   }catch(e){toast('提交失败：'+e,'err',4000);}
 }
-async function manFoldersLoad(){
-  const files=MAN.files||[];
+// ★ v5.8.0：递归枚举夸克目录（source 为空时的回退数据源）
+let _Q2F_DIR_CACHE=null, _Q2F_DIR_TS=0;
+async function manBrowseDirs(force){
+  const now=Date.now();
+  if(!force&&_Q2F_DIR_CACHE&&(now-_Q2F_DIR_TS)<30000)return _Q2F_DIR_CACHE;
   const map={};
-  files.forEach(f=>{ const d=(f.rel.indexOf('/')>=0)?f.rel.slice(0,f.rel.lastIndexOf('/')):'（根目录）';
-    if(!map[d])map[d]={count:0,size:0};
-    map[d].count++; map[d].size+=f.size; });
+  async function walk(path,prefix,depth){
+    if(depth>4)return;                       // 限制深度，防止过深遍历
+    let d;
+    try{ d=await apiGet('/api/q2f/browse?path='+encodeURIComponent(path),15000); }
+    catch(e){ return; }
+    if(!d||!d.ok||!d.items)return;
+    const dirs=d.items.filter(x=>x.is_dir);
+    for(const x of d.items){
+      if(x.is_dir)continue;
+      const rel=(prefix?prefix+'/':'')+x.name;
+      const folder=prefix||'（根目录）';
+      if(!map[folder])map[folder]={count:0,size:0};
+      map[folder].count++; map[folder].size+=(x.size||0);
+    }
+    for(const x of dirs){
+      const child=(prefix?prefix+'/':'')+x.name;
+      await walk(child,child,depth+1);
+    }
+  }
+  await walk('/夸克ck','',0);
+  _Q2F_DIR_CACHE=map;_Q2F_DIR_TS=now;
+  return map;
+}
+async function manFoldersLoad(){
+  let files=MAN.files||[];
+  let map={}, fromBrowse=false;
+  if(files.length){
+    files.forEach(f=>{ const d=(f.rel.indexOf('/')>=0)?f.rel.slice(0,f.rel.lastIndexOf('/')):'（根目录）';
+      if(!map[d])map[d]={count:0,size:0};
+      map[d].count++; map[d].size+=f.size; });
+  }
+  // ★ v5.8.0：source 为空时回退 browse 夸克目录（文件已被自动移走也能选文件夹）
+  if(!Object.keys(map).length){
+    try{ map=await manBrowseDirs(!!force); fromBrowse=Object.keys(map).length>0; }catch(e){}
+  }
   const dirs=Object.keys(map).sort();
   const el=document.getElementById('man_folders'); if(!el)return;
-  if(!dirs.length){el.innerHTML='<div class="nd-empty">源目录暂无文件夹</div>';return;}
+  if(!dirs.length){el.innerHTML='<div class="nd-empty">夸克源目录暂未发现可转换文件夹（自动监控已清空源目录时属正常）</div>';return;}
   MANF.dirs=dirs; MANF.map=map;
   el.innerHTML='<div class="nd-toolbar">'
     +'<input id="manf_q" class="btn sm" style="min-width:190px;text-align:left" placeholder="🔍 过滤文件夹…" oninput="MANF.q=this.value;manFoldersRender()">'
     +'<button class="btn sm" onclick="manFoldersSel(true)">☑ 全选</button>'
     +'<button class="btn sm" onclick="manFoldersSel(false)">☐ 全不选</button>'
+    +'<button class="btn sm" onclick="manFoldersLoad(true)">🔄 刷新文件夹</button>'
     +'<span class="sep"></span><span class="nd-mini" id="manf_count"></span></div>'
     +'<div style="max-height:300px;overflow:auto"><table class="nd-tbl"><thead><tr>'
     +'<th><input type="checkbox" class="nd-chk" id="manf_all" onchange="manFoldersSel(this.checked)"></th>'
