@@ -13579,6 +13579,113 @@ body[data-fx] #aurora .au-orb{animation-duration:calc(24s / var(--fx-speed)) !im
 .v43-fx-chip .ic{font-size:19px;display:block;margin-bottom:5px}
 .v43-fx-chip .on-mark{position:absolute;top:4px;right:6px;font-size:10px;color:var(--v3-accent,#8b5cf6)}
 .v43-fx-range{width:100%;accent-color:var(--v3-accent,#8b5cf6)}
+<style id="v51-live-dash">
+/* ═══════════════════════════════════════════════════════════════
+   v5.1.0 实时观看仪表盘 · 参考 V1.46 樱花玻璃版重做
+   左：会话大卡（横版海报+画质网格）  右：实例数据卡（2x2大数字）
+   ═══════════════════════════════════════════════════════════════ */
+/* 樱花背景层：铺满主内容区，低饱和不干扰阅读 */
+#v51_livebg{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(18,14,30,.45),rgba(10,12,24,.72)),
+             radial-gradient(1200px 600px at 82% 8%,rgba(244,114,182,.18),transparent 60%),
+             radial-gradient(900px 500px at 12% 92%,rgba(99,102,241,.14),transparent 60%);
+  background-size:cover;background-position:center;opacity:0;transition:opacity .6s ease}
+body[data-livebg="1"] #v51_livebg{opacity:1}
+/* 仪表盘容器：两栏网格 */
+.ld-wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.85fr);
+  gap:14px;align-items:start;margin-bottom:16px}
+/* 手机端保持左右两栏（参考 V1.46），仅缩小间距与内边距 */
+@media(max-width:900px){.ld-wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:8px}
+  .ld-panel{padding:9px;border-radius:13px}
+  .ld-hd h3{font-size:12px}
+  .ld-hd .sub{font-size:9px}}
+.ld-panel{position:relative;overflow:hidden;border-radius:18px;padding:14px;
+  background:linear-gradient(155deg,rgba(38,44,74,.62),rgba(26,30,54,.55));
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 18px 50px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.25)}
+.ld-panel::before{content:" ";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(125deg,rgba(255,255,255,.12),transparent 26%,transparent 74%,rgba(255,255,255,.04))}
+.ld-panel>*{position:relative;z-index:1}
+.ld-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.ld-hd h3{font-size:15px;font-weight:800;color:#f4f7fc;margin:0;letter-spacing:.2px}
+.ld-hd .sub{font-size:10.5px;color:#a9b6cf}
+.ld-badge{font-size:10px;font-weight:700;padding:2px 9px;border-radius:99px;
+  border:1px solid rgba(255,255,255,.18);color:#cdd6e6;background:rgba(255,255,255,.07);white-space:nowrap}
+.ld-badge.live{color:#bbf7d0;background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.45)}
+.ld-badge.kfc{color:#bae6fd;background:rgba(14,165,233,.16);border-color:rgba(14,165,233,.4)}
+.ld-badge.kfc2{color:#fbcfe8;background:rgba(236,72,153,.16);border-color:rgba(236,72,153,.4)}
+/* 会话大卡 */
+.ld-session{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;padding:11px;margin:10px 0;
+  border-radius:15px;background:linear-gradient(150deg,rgba(30,38,66,.68),rgba(44,34,70,.58));
+  border:1px solid rgba(255,255,255,.13);box-shadow:0 10px 26px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.14);
+  transition:transform .18s ease,box-shadow .18s ease}
+.ld-session:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.2)}
+@media(max-width:560px){.ld-session{grid-template-columns:78px minmax(0,1fr);gap:7px;padding:7px;margin:7px 0}
+  .ld-title{font-size:11.5px}
+  .ld-qgrid{gap:4px}
+  .ld-qcell{padding:4px 5px;border-radius:8px}
+  .ld-qcell .v{font-size:10px}
+  .ld-qcell .l{font-size:8px}
+  .ld-bar .t{font-size:9px}
+  .ld-foot{font-size:9px}}
+/* ③ 全局防横向溢出 */
+html,body{max-width:100vw;overflow-x:hidden}
+.v2-shell,.v2-grid,.ld-wrap{max-width:100%;box-sizing:border-box}
+/* 修复 V2 网格列在手机端溢出 */
+@media(max-width:760px){.v2-grid{display:flex;flex-direction:column;gap:10px}
+  .v2-grid>div{width:100%!important;max-width:100%;box-sizing:border-box}}
+.ld-poster{width:132px;height:186px;object-fit:cover;border-radius:11px;display:block;
+  background:rgba(255,255,255,.06);box-shadow:0 6px 18px rgba(0,0,0,.42)}
+@media(max-width:560px){.ld-poster{width:96px;height:136px}}
+.ld-ph{display:flex;align-items:center;justify-content:center;font-size:34px;color:#64748b;
+  width:132px;height:186px;border-radius:11px;background:rgba(255,255,255,.05)}
+@media(max-width:560px){.ld-ph{width:96px;height:136px}}
+.ld-title{font-size:14px;font-weight:800;color:#f2f5fb;line-height:1.3;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ld-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.ld-bar{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+.ld-bar .track{flex:1;height:8px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.ld-bar .fill{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#22d3ee,#22c55e);
+  box-shadow:0 0 10px rgba(34,197,94,.45);transition:width .8s linear}
+.ld-bar .t{font-size:10px;color:#9fb0c8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ld-qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ld-qcell{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:6px 8px;min-width:0}
+.ld-qcell .v{font-size:12px;font-weight:700;color:#e8eef7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-qcell .l{font-size:9px;color:#8194ad;margin-top:2px}
+.ld-foot{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:#9fb0c8;flex-wrap:wrap}
+.ld-foot b{color:#e8eef7}
+/* 实例数据卡（KFC/KFC2） */
+.ld-inst{padding:12px;margin:10px 0;border-radius:15px;
+  background:linear-gradient(155deg,rgba(30,38,66,.66),rgba(26,30,54,.58));
+  border:1px solid rgba(255,255,255,.14);border-left:3px solid var(--ld-c,#38bdf8);
+  box-shadow:0 10px 26px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.14)}
+.ld-inst-hd{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.ld-inst-hd .nm{font-size:13px;font-weight:800;color:#f2f5fb}
+.ld-inst-hd .st{margin-left:auto;font-size:10px;color:#9fb0c8}
+.ld-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ld-st{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:11px;padding:9px;text-align:center}
+.ld-st .v{font-size:20px;font-weight:800;color:var(--ld-c,#38bdf8);font-variant-numeric:tabular-nums;line-height:1.1}
+@media(max-width:560px){.ld-inst{padding:8px;margin:7px 0}
+  .ld-st{padding:6px 3px;border-radius:8px}
+  .ld-st .v{font-size:15px}
+  .ld-st .l{font-size:8px}
+  .ld-inst-hd .nm{font-size:11px}
+  .ld-inst-hd .st{font-size:8px}
+  .ld-inst-ft{font-size:8.5px}}
+.ld-st .l{font-size:9.5px;color:#9fb0c8;margin-top:3px}
+.ld-inst-ft{margin-top:9px;font-size:10px;color:#9fb0c8;line-height:1.6}
+.ld-wave{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:7px}
+.ld-wave i{display:block;height:100%;background:linear-gradient(90deg,var(--ld-c,#38bdf8),rgba(34,197,94,.8))}
+.ld-empty{padding:14px;text-align:center;color:#9fb0c8;font-size:12px}
+/* 樱花飘落（纯 CSS，轻量 8 片） */
+.ld-sakura{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;border-radius:18px}
+.ld-sakura i{position:absolute;top:-8%;left:var(--l,10%);width:var(--s,9px);height:var(--s,9px);
+  border-radius:80% 0 80% 0;background:linear-gradient(135deg,#ffe4ec,#fda4af 60%,#fb7185);
+  opacity:.75;animation:ldFall var(--d,13s) linear infinite;animation-delay:var(--dl,0s)}
+@keyframes ldFall{0%{transform:translate3d(0,-10%,0) rotate(0);opacity:0}
+  10%{opacity:.75}88%{opacity:.6}100%{transform:translate3d(9vw,120%,0) rotate(520deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ld-sakura i{animation:none;display:none}}
 </style>
 </head>
 
@@ -56006,8 +56113,7 @@ async function renderV3Cockpit(){
   const d={ov,sess,servers,health,jobs,notify,v3};
   const built=[{id:'status',span:2,render:()=>v3Status(d)},
     {id:'kpis',span:2,render:()=>v3Kpis(d)},
-    {id:'sessions',render:()=>v3Sessions(d)},
-    {id:'instances',render:()=>v3Instances(d)},
+    {id:'livedash',span:2,render:()=>window.v3LiveDashboard?window.v3LiveDashboard(d):v3Sessions(d)},
     {id:'tasks',render:()=>v3Tasks(d)},
     {id:'alerts',render:()=>v3Alerts(d)},
     {id:'plugins',render:()=>v3PluginPanel(d)}].concat(V3_WIDGETS);
@@ -56268,9 +56374,10 @@ async function v2RenderOverview(){
   const d={ov,sess,servers,health,jobs,notify,v3,reg:(reg&&reg.instances)||[]};
   return `<div class="v2-shell">
     ${v2Status(d)}${v2Kpi(d)}
+    <!-- ★★ v5.1.0：实时观看仪表盘全宽置顶（左会话大卡 + 右实例数据卡，参考 V1.46 樱花玻璃版） -->
+    ${window.v3LiveDashboard?window.v3LiveDashboard(d):v2PlayPanel(d)}
     <div class="v2-grid">
       <div class="v2-col-5">${v2ServicesPanel(d)}</div>
-      <div class="v2-col-7">${v2PlayPanel(d)}</div>
       <div class="v2-col-4">${v2AlertsPanel(d)}</div>
       <div class="v2-col-4">${v2TasksPanel(d)}</div>
       <div class="v2-col-4">${v2TrendPanel(d)}${v2PluginsPanel(d)}</div>
@@ -57027,6 +57134,100 @@ async function v3DCLoad(){
     if(document.getElementById('vwServersCard')){fetchReg();clearInterval(timer);}
     if(++tries>60)clearInterval(timer);
   },500);
+})();
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════ V5.1.0 实时观看仪表盘 ═══ */
+(function(){
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});}
+  function fmt(t){t=Math.max(0,Math.floor(t||0));var h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;
+    return (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(x<10?'0':'')+x;}
+  function pickQ(segs,re){for(var i=0;i<segs.length;i++)if(re.test(segs[i]))return segs[i];return '';}
+  function ldSakura(){
+    var h='';for(var i=0;i<8;i++){h+='<i style="--l:'+(6+i*12)+'%;--s:'+(7+(i%3)*2)+'px;--d:'+(11+i)+'s;--dl:-'+(i*1.7)+'s"></i>';}
+    return '<div class="ld-sakura">'+h+'</div>';
+  }
+  function ldSessCard(s){
+    if(!s)return '';
+    var pct=Math.max(0,Math.min(100,Math.round(s.pct||0)));
+    var segs=String(s.quality||'').split('·').map(function(z){return z.trim();}).filter(Boolean);
+    var res=pickQ(segs,/^(4K|2K|1080|720|\d{3,4}p)/i)||pickQ(segs,/^\d{3,4}×\d{3,4}$/i);
+    var dr=pickQ(segs,/^(Dolby Vision|HDR10\+|HDR10|HLG|SDR)$/i)||pickQ(segs,/HDR|DV|杜比/i);
+    var codec=pickQ(segs,/^(HEVC|H\.?26[45]|AVC|H26[45]|MPEG|AV1)/i)||pickQ(segs,/HEVC|H265|H264|AV1/i);
+    var br=pickQ(segs,/Mbps/i);
+    var audio=pickQ(segs,/(Atmos|TrueHD|DTS|DDP|EAC3|AC3|FLAC|AAC)/i);
+    var depth=pickQ(segs,/\d{1,2}bit/i);
+    var title=s.mt_full_name||s.item_name||'—';
+    var poster=s.img?'<img class="ld-poster" src="'+esc(s.img)+'" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+      :'<div class="ld-ph">🎬</div>';
+    var badges='<span class="ld-badge '+(s.server_key==='emby_adult'?'kfc2':'kfc')+'">'+esc(s.server||'Emby')+'</span>'
+      +'<span class="ld-badge live">'+(s.paused?'⏸ 已暂停':'▶ 播放中')+'</span>'
+      +'<span class="ld-badge">'+(s.transcode?'⚙ 转码':'⇄ 直连原画')+'</span>'
+      +(s.ep?'<span class="ld-badge">'+esc(s.ep)+'</span>':'');
+    var cells=[[res||'—','分辨率'],[dr||'—','动态范围'],[codec||'—','编码'],[br||'—','码率'],
+               [audio||'—','音频'],[depth||'—','色深'],[s.size&&s.size!=='未知'?s.size:'—','文件大小'],
+               [s.client_ver||s.device||'—','播放器']];
+    var grid='<div class="ld-qgrid">'+cells.map(function(c){
+      return '<div class="ld-qcell"><div class="v" title="'+esc(c[0])+'">'+esc(c[0])+'</div><div class="l">'+c[1]+'</div></div>';
+    }).join('')+'</div>';
+    var bar='<div class="ld-bar"><span class="t">'+fmt(s.pos_sec)+'</span>'
+      +'<div class="track"><i class="fill" style="width:'+pct+'%"></i></div>'
+      +'<span class="t">'+fmt(s.dur_sec)+' · '+pct+'%</span></div>';
+    return '<div class="ld-session">'+poster+'<div style="min-width:0">'
+      +'<div class="ld-title" title="'+esc(title)+'">'+esc(title)+'</div>'
+      +'<div class="ld-meta">'+badges+'</div>'+bar+grid
+      +'<div class="ld-foot"><b>'+esc(s.user||'—')+'</b>'+(s.tg_username?' @'+esc(s.tg_username):'')
+      +'<span style="margin-left:auto">'+(s.left_sec!=null?('剩 '+fmt(s.left_sec)):'')+'</span></div>'
+      +'</div></div>';
+  }
+  function ldInstCard(sv,i){
+    var x=sv||{},pal=['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
+    var c=pal[i%pal.length];
+    var n=function(v){return String(Math.round(Number(v)||0));};
+    var movie=n(x.movie),series=n(x.series),ep=n(x.episode),users=n(x.user_n),playing=n(x.playing);
+    var total=(Number(x.movie)||0)+(Number(x.series)||0);
+    var pct=total?Math.round((Number(x.movie)||0)*100/total):0;
+    return '<div class="ld-inst" style="--ld-c:'+c+'">'
+      +'<div class="ld-inst-hd"><span class="ld-badge live">◆</span>'
+      +'<span class="nm">'+esc(x.name||x.server||'Emby')+'</span>'
+      +'<span class="st">'+(Number(playing)>0?(playing+' 位用户正在观看'):'在线 · 暂无观看')+'</span></div>'
+      +'<div class="ld-stats">'
+      +'<div class="ld-st"><div class="v">'+users+'</div><div class="l">用户</div></div>'
+      +'<div class="ld-st"><div class="v">'+playing+'</div><div class="l">播放中</div></div>'
+      +'<div class="ld-st"><div class="v">'+movie+'</div><div class="l">电影</div></div>'
+      +'<div class="ld-st"><div class="v">'+series+'</div><div class="l">剧集</div></div>'
+      +'</div>'
+      +'<div class="ld-inst-ft">电影 '+movie+' · 剧集 '+series+' · 集数 '+ep+' · 用户 '+users+'</div>'
+      +'<div class="ld-wave"><i style="width:'+pct+'%"></i></div>'
+      +'<div class="ld-inst-ft">'+esc(x.version?('Emby '+x.version+' · '):'')+'<span style="color:'+c+'">'+(x.cname||'')+'</span> : '+(x.port||'')+'</div>'
+      +'</div>';
+  }
+  window.v3LiveDashboard=function(d){
+    window.__ovSessLastD=d;
+    var sess=(d.sess||{});
+    var list=(sess.sessions||[]).slice().sort(function(a,b){return (b.first_ts||0)-(a.first_ts||0);});
+    var svs=((d.servers&&d.servers.servers)||[]);
+    var left='<div class="ld-panel">'+ldSakura()
+      +'<div class="ld-hd"><h3>📺 Emby 最新观看</h3><span class="ld-badge live">实时 · 1秒</span>'
+      +'<span class="sub">'+list.length+' 个会话'+'</span></div>'
+      +(list.length?list.map(ldSessCard).join(''):'<div class="ld-empty">👤 当前无人观看</div>')
+      +'</div>';
+    var right='<div class="ld-panel">'
+      +'<div class="ld-hd"><h3>🖥️ 媒体服务器</h3><span class="sub">按绑定实例自动生成 · 精确数字</span></div>'
+      +(svs.length?svs.map(ldInstCard).join(''):'<div class="ld-empty">实例数据读取中…</div>')
+      +'</div>';
+    return '<div class="ld-wrap">'+left+right+'</div>';
+  };
+  // 背景层（一次性创建）
+  function ensureBg(){
+    if(document.getElementById('v51_livebg'))return;
+    var d=document.createElement('div');d.id='v51_livebg';document.body.appendChild(d);
+    document.body.setAttribute('data-livebg','1');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureBg);
+  else ensureBg();
 })();
 </script>
 
