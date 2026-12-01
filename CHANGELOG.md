@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.6.0] - 2026-12-01 · 统一主题总线 + 18 套主题 + 24 特效（5678/5680 同步）
+
+> 用户诉求：主题和特效没加好、左侧菜单主题与右上角主题不一样、模块要同步、5680 也要同步。
+
+### 根因
+- **主题分裂**：左侧主题中心走 `v2ThemeSet()`→`documentElement`+`v3_theme`；右上角色板走 `body.setAttribute`+`mh_hue`——两套机制写不同 DOM、存不同 key，永远不同步。
+- **特效丢失**：v4.3.0 的 data-fx 特效引擎在 11-30 被覆盖事故中丢失（线上 0 处）。
+- **主题数量**：V2_THEMES 仅 5 套，右上角 THEMES 19 套但配色不同。
+
+### 改动（5678）
+- **统一主题总线** `setUnifiedTheme()`：所有入口同时写 body+html 两处 DOM + mh_hue+v3_theme 两个 localStorage；v2ThemeSet 与右上角色板均接入。
+- **18 套统一主题**（UNIFIED_THEMES）：liquid-glass/cyberpunk-2077/vaporwave/pixel/sci-fi-hud/newspaper/museum-3d/sketch/neon-sign/nature/frosted-light/pure-black/terminal-green/deep-space/paper/macos/cyber-neon/minimal-dynamic。
+- **24 种特效**：恢复 v4.3.0 的 16 种 CSS 特效 + 扩展 8 种（烟花/彩带/萤火虫/落叶/涟漪/暗角/色差/故障）；特效面板自动挂到主题中心。
+
+### 改动（5680 Go+Vue）
+- 主题 store 扩展为同一套 18 主题 + 24 特效；新增 ThemeCenter.vue 主题中心；App.vue 侧栏 5 模块（总览/实时观看/媒体服务/容器管理/外观主题）+ 右上角 🎨主题/🌈快切 按钮；18 套配色 CSS + 特效 CSS。
+
+### 实测（CDP）
+- 5678：setUnifiedTheme=function、themeCount=18、fxCount=24、body/html=data-theme 一致；右上角切 cyberpunk → 两处 DOM + 两个 key 全同步；v2ThemeSet('sakura') 同样四处同步；0 异常。
+- 5680：18 张主题卡 + 24 特效格子；点 Cyberpunk → body/html/localStorage 同步；右上角 🌈 liquid→cyberpunk、🎨 打开主题中心；截图确认 cyberpunk 配色 + 樱花特效；0 异常。
+
 ## [5.5.0] - 2026-12-01 · 播放器官方品牌图标 + 主题色彩动效
 
 > 用户要求播放器图标用官方图标、主题色彩动效优化。

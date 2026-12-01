@@ -13761,6 +13761,149 @@ html,body{max-width:100vw;overflow-x:hidden}
 @keyframes ldFall{0%{transform:translate3d(0,-10%,0) rotate(0);opacity:0}
   10%{opacity:.75}88%{opacity:.6}100%{transform:translate3d(9vw,120%,0) rotate(520deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.ld-sakura i{animation:none;display:none}}
+<style id="v56-fx-engine">
+/* ═══════════════════════════════════════════════════════════════
+   v4.3.0 P1 · 独立特效引擎（16 特效可多选叠加，与主题完全解耦）
+   锚点：body[data-fx~="id"]；强度 --fx-strength；速度 --fx-speed
+   ═══════════════════════════════════════════════════════════════ */
+:root{--fx-strength:1;--fx-speed:1}
+
+/* ① 解锁 V3 引擎对 aurora 的 .12 !important 压制（仅当用户选了特效） */
+body[data-fx] #aurora{opacity:1 !important;overflow:hidden !important}
+/* ② 先清空所有旧特效层，再按 data-fx 精确开启（覆盖 39 处主题硬耦合） */
+body[data-fx] #aurora .au-bgx:not(.au-bgimg),
+body[data-fx] #aurora .au-orb,
+body[data-fx] #aurora .au-ring{opacity:0 !important}
+body[data-fx~="aurora"] #aurora .au-orb{opacity:calc(var(--fx-strength) * .92) !important}
+body[data-fx~="aurora"] #aurora .au-ring{opacity:calc(var(--fx-strength) * .5) !important}
+body[data-fx~="rain"]   #aurora .au-rain{opacity:calc(var(--fx-strength) * .9) !important}
+body[data-fx~="grid"]   #aurora .au-grid{opacity:calc(var(--fx-strength) * .6) !important}
+body[data-fx~="stars"]  #aurora .au-stars{opacity:calc(var(--fx-strength) * .85) !important}
+body[data-fx~="scan"]   #aurora .au-scan{opacity:calc(var(--fx-strength) * .5) !important}
+body[data-fx~="wave"]   #aurora .au-wave{opacity:calc(var(--fx-strength) * .65) !important}
+body[data-fx~="meteor"] #aurora .au-meteor{opacity:calc(var(--fx-strength)) !important}
+body[data-fx~="bubble"] #aurora .au-bubble{opacity:calc(var(--fx-strength) * .8) !important}
+body[data-fx~="caustic"] #aurora .au-caustic{opacity:calc(var(--fx-strength) * .7) !important}
+body[data-fx~="sheen"]  #aurora .au-sheen{opacity:calc(var(--fx-strength) * .75) !important}
+body[data-fx~="film"]   #aurora .au-film{opacity:calc(var(--fx-strength) * .5) !important}
+body[data-fx~="sunset"] #aurora .au-sunset{opacity:calc(var(--fx-strength) * .8) !important}
+body[data-fx~="paper"]  #aurora .au-paper{opacity:calc(var(--fx-strength) * .4) !important}
+body[data-fx~="ink"]    #aurora .au-ink{opacity:calc(var(--fx-strength) * .45) !important}
+
+/* ③ 手机端：从 display:none 改为降密度（不再一刀切隐藏） */
+@media(max-width:760px){
+  body[data-fx] #aurora,body[data-fx] .au-orb,body[data-fx] .au-ring,
+  body[data-fx] .au-bgx,body[data-fx] .au-ripple{display:block !important}
+  body[data-fx] #aurora{opacity:.7 !important}
+  /* 降密度：粒子数与模糊减半，保证低端机流畅 */
+  body[data-fx] .au-rain i:nth-child(n+9){display:none !important}
+  body[data-fx] .au-stars i:nth-child(n+7){display:none !important}
+  body[data-fx] .fx-sakura i:nth-child(n+13){display:none !important}
+}
+
+/* ④ 新建特效：樱花飘落（DOM 由 JS 注入，纯 CSS 动画） */
+.fx-sakura{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;z-index:8;
+  transition:opacity .5s ease}
+body[data-fx~="sakura"] .fx-sakura{opacity:var(--fx-strength) !important}
+.fx-sakura i{position:absolute;top:-6%;left:var(--sl,10%);
+  width:var(--fs,12px);height:var(--fs,12px);
+  border-radius:80% 0 80% 0;
+  background:linear-gradient(135deg,#ffe4ec,#fda4af 55%,#fb7185);
+  box-shadow:inset 0 0 2px rgba(255,255,255,.55),0 2px 5px rgba(244,114,182,.28);
+  opacity:.9;animation:fxSakuraFall var(--sd,12s) linear infinite;
+  will-change:transform}
+@keyframes fxSakuraFall{
+  0%{transform:translate3d(0,-12vh,0) rotate(0deg);opacity:0}
+  7%{opacity:.9}
+  88%{opacity:.75}
+  100%{transform:translate3d(14vw,112vh,0) rotate(560deg);opacity:0}
+}
+
+/* ⑤ 新建特效：胶片颗粒（noise，用伪元素避免新 DOM） */
+body[data-fx~="noise"] #aurora::after{content:'';position:absolute;inset:0;z-index:7;pointer-events:none;
+  opacity:calc(var(--fx-strength) * .16);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+
+/* ⑥ 速度控制：把 --fx-speed 乘入主要动画时长 */
+body[data-fx] .au-rain i{animation-duration:calc(var(--sl-t,8s) / var(--fx-speed)) !important}
+body[data-fx] .au-stars i{animation-duration:calc(var(--tw,3.5s) / var(--fx-speed)) !important}
+body[data-fx] .au-meteor i{animation-duration:calc(var(--mt,5s) / var(--fx-speed)) !important}
+body[data-fx] .fx-sakura i{animation-duration:calc(var(--sd,12s) / var(--fx-speed)) !important}
+body[data-fx] #aurora .au-orb{animation-duration:calc(24s / var(--fx-speed)) !important}
+
+/* ⑦ 动效降级：尊重系统"减少动态" */
+@media(prefers-reduced-motion:reduce){
+  body[data-fx] .fx-sakura i,
+  body[data-fx] #aurora .au-orb,
+  body[data-fx] #aurora .au-rain i,
+  body[data-fx] #aurora .au-stars i,
+  body[data-fx] #aurora .au-meteor i{animation:none !important}
+  body[data-fx] .fx-sakura i{top:20%;opacity:.5 !important}
+}
+
+/* ⑧ 特效面板 UI */
+.v43-fx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
+.v43-fx-chip{position:relative;padding:11px 9px;border:1px solid var(--v3-line,rgba(255,255,255,.14));
+  border-radius:11px;cursor:pointer;user-select:none;transition:.18s ease;
+  background:var(--v3-glass,rgba(24,28,44,.5));text-align:center;font-size:12px}
+.v43-fx-chip:hover{transform:translateY(-2px)}
+.v43-fx-chip.on{border-color:var(--v3-accent,#8b5cf6);
+  box-shadow:0 0 0 2px var(--v3-accent-soft,rgba(139,92,246,.14)),0 6px 18px rgba(0,0,0,.25)}
+.v43-fx-chip .ic{font-size:19px;display:block;margin-bottom:5px}
+.v43-fx-chip .on-mark{position:absolute;top:4px;right:6px;font-size:10px;color:var(--v3-accent,#8b5cf6)}
+.v43-fx-range{width:100%;accent-color:var(--v3-accent,#8b5cf6)}
+</style>
+
+<style id="v56-fx-extra">
+/* ★ v5.6.0 扩展 8 种特效（与旧 16 种合计 24 种） */
+/* 17 烟花 */
+body[data-fx~="fireworks"] #aurora::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:radial-gradient(circle at 20% 30%,rgba(255,215,0,.7) 0 2px,transparent 3px),
+             radial-gradient(circle at 70% 50%,rgba(255,105,180,.7) 0 2px,transparent 3px),
+             radial-gradient(circle at 45% 75%,rgba(100,200,255,.7) 0 2px,transparent 3px);
+  background-size:200px 200px,300px 300px,250px 250px;animation:fxFireworks 2.8s ease-out infinite}
+@keyframes fxFireworks{0%{opacity:0;transform:scale(.6)}20%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
+/* 18 彩带 */
+body[data-fx~="confetti"] #aurora::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:linear-gradient(45deg,#ff6b6b 25%,transparent 25%) 0 0/24px 24px,
+             linear-gradient(-45deg,#4ecdc4 25%,transparent 25%) 0 0/24px 24px;opacity:.35;
+  animation:fxConfetti 9s linear infinite}
+@keyframes fxConfetti{0%{background-position:0 -100px,0 -100px}100%{background-position:0 110vh,0 110vh}}
+/* 19 萤火虫 */
+body[data-fx~="fireflies"] #aurora::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:radial-gradient(circle at 30% 40%,rgba(190,255,100,.9) 0 2px,transparent 4px),
+             radial-gradient(circle at 65% 70%,rgba(190,255,100,.8) 0 1.5px,transparent 3px),
+             radial-gradient(circle at 80% 20%,rgba(255,255,150,.8) 0 2px,transparent 4px);
+  animation:fxFireflies 5s ease-in-out infinite alternate}
+@keyframes fxFireflies{0%{opacity:.2;transform:translate(0,0)}50%{opacity:.9;transform:translate(15px,-12px)}100%{opacity:.3;transform:translate(-10px,8px)}}
+/* 20 落叶 */
+body[data-fx~="leaf"] #aurora::before{content:"🍂 🍁 🍃";position:absolute;top:-40px;left:0;right:0;z-index:6;
+  pointer-events:none;font-size:18px;word-spacing:120px;white-space:nowrap;opacity:.55;animation:fxLeaf 14s linear infinite}
+@keyframes fxLeaf{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(110vh) rotate(720deg)}}
+/* 21 涟漪 */
+body[data-fx~="ripple"] #aurora::after{content:"";position:absolute;left:50%;top:50%;width:80px;height:80px;
+  margin:-40px 0 0 -40px;border:2px solid rgba(56,189,248,.5);border-radius:50%;z-index:7;pointer-events:none;
+  animation:fxRipple 3s ease-out infinite}
+@keyframes fxRipple{0%{transform:scale(.2);opacity:.8}100%{transform:scale(8);opacity:0}}
+/* 22 暗角 */
+body[data-fx~="vignette"] #aurora::before{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.55) 100%)}
+/* 23 色差 */
+body[data-fx~="chromatic"] #aurora::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,0,0,.06),transparent 20%,transparent 80%,rgba(0,0,255,.06));
+  animation:fxChroma 4s ease-in-out infinite alternate}
+@keyframes fxChroma{0%{transform:translateX(-3px)}100%{transform:translateX(3px)}}
+/* 24 故障 */
+body[data-fx~="glitch"] #aurora::before{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,0,128,.05) 0 2px,transparent 2px 5px);
+  animation:fxGlitch 3.5s steps(2) infinite}
+@keyframes fxGlitch{0%,92%{opacity:0;transform:translateX(0)}94%{opacity:.7;transform:translateX(-4px)}96%{opacity:.4;transform:translateX(5px)}100%{opacity:0;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){
+  body[data-fx~="fireworks"] #aurora::before,body[data-fx~="confetti"] #aurora::before,
+  body[data-fx~="fireflies"] #aurora::before,body[data-fx~="leaf"] #aurora::before,
+  body[data-fx~="ripple"] #aurora::after,body[data-fx~="chromatic"] #aurora::before,
+  body[data-fx~="glitch"] #aurora::before{animation:none}
+}
 </style>
 </head>
 
@@ -42070,7 +42213,7 @@ async function renderSettings(){
 
         <div class="row" style="margin-top:8px;gap:10px;flex-wrap:wrap">
 
-          ${THEMES.filter(t=>g.k.indexOf(t[0])>=0).map(t=>`<button class="btn ${t[0]===hue?'acc':''}" onclick="document.body.setAttribute('data-theme','${t[0]}');localStorage.setItem('mh_hue','${t[0]}');toast('主题已切换：${t[1]} · ${t[5]}','ok');thShowCustom('${t[0]}');thSelectChip(this);thBgRefresh()"
+          ${THEMES.filter(t=>g.k.indexOf(t[0])>=0).map(t=>`<button class="btn ${t[0]===hue?'acc':''}" onclick="setUnifiedTheme('${t[0]}');toast('主题已切换：${t[1]} · ${t[5]}','ok');thShowCustom('${t[0]}');thSelectChip(this);thBgRefresh()"
 
             style="display:flex;align-items:center;gap:6px;padding:9px 13px">${renderSwatch(t)}</button>`).join('')}
 
@@ -56231,11 +56374,52 @@ const V2_THEMES=[
   {id:'minimal',  name:'Pure Minimal',  desc:'高质量浅色 · 干净留白与清晰数据',      swatch:'linear-gradient(135deg,#f4f6fa,#dfe5f0)'},
   {id:'contrast', name:'Studio Contrast',desc:'高对比专业监控台 · 状态色明确',       swatch:'linear-gradient(135deg,#050608,#252a33)'},
 ];
+/* v5.6.0 统一主题总线：所有入口写 body+html 两处 DOM + 两个 localStorage */
+const UNIFIED_THEMES=[
+  {id:'liquid',name:'Liquid Glass',desc:'液态玻璃 · 多层折射高光',swatch:'linear-gradient(135deg,#1b2340,#2a3560)'},
+  {id:'cyberpunk',name:'Cyberpunk 2077',desc:'洋红+青绿 · 故障艺术',swatch:'linear-gradient(135deg,#0a0a0f,#ff00cc)'},
+  {id:'vaporwave',name:'Vaporwave',desc:'粉青渐变 · CRT 复古',swatch:'linear-gradient(135deg,#ff71ce,#01cdfe)'},
+  {id:'pixel',name:'Pixel Retro',desc:'8-bit 像素 · 无圆角',swatch:'linear-gradient(135deg,#2b2b2b,#8b8b8b)'},
+  {id:'sci-fi',name:'Sci-Fi HUD',desc:'六边形 · 雷达科技',swatch:'linear-gradient(135deg,#001219,#00b4d8)'},
+  {id:'newspaper',name:'Newspaper',desc:'衬线多栏 · 报纸质感',swatch:'linear-gradient(135deg,#f4f1ea,#d8d2c4)'},
+  {id:'museum',name:'Museum 3D',desc:'厚度视差 · 立体博物馆',swatch:'linear-gradient(135deg,#2c241b,#c9a227)'},
+  {id:'sketch',name:'Sketch',desc:'铅笔手绘 · 纸张底纹',swatch:'linear-gradient(135deg,#faf9f6,#d9d5cb)'},
+  {id:'neon',name:'Neon Sign',desc:'霓虹发光文字',swatch:'linear-gradient(135deg,#0d0221,#ff2a6d)'},
+  {id:'nature',name:'Nature',desc:'木质阳光 · 自然生态',swatch:'linear-gradient(135deg,#1b4332,#90be6d)'},
+  {id:'frosted',name:'Frosted Light',desc:'毛玻璃浅色',swatch:'linear-gradient(135deg,#e8eef5,#c9d8e8)'},
+  {id:'black',name:'Pure Black',desc:'纯黑极简',swatch:'linear-gradient(135deg,#000,#1a1a1a)'},
+  {id:'terminal',name:'Terminal Green',desc:'终端绿 · 等宽字体',swatch:'linear-gradient(135deg,#000,#33ff00)'},
+  {id:'deepspace',name:'Deep Space',desc:'深空星云',swatch:'linear-gradient(135deg,#030026,#4a00e0)'},
+  {id:'paper',name:'Paper',desc:'纸张拟物',swatch:'linear-gradient(135deg,#fdfcf8,#e8e2d5)'},
+  {id:'macos',name:'macOS',desc:'macOS 原生风',swatch:'linear-gradient(135deg,#1d1d1f,#5e5ce6)'},
+  {id:'cyber-neon',name:'Cyber Neon',desc:'赛博霓虹',swatch:'linear-gradient(135deg,#0d0d0d,#00ffe7)'},
+  {id:'minimal-dyn',name:'Minimal Dynamic',desc:'极简动态',swatch:'linear-gradient(135deg,#f7f7f7,#b0b0b0)'}
+];
+window.UNIFIED_THEMES=UNIFIED_THEMES;
+window.setUnifiedTheme=function(id,save){
+  if(!id)return;
+  try{
+    document.body.setAttribute('data-theme',id);
+    document.documentElement.setAttribute('data-theme',id);
+    if(save!==false){localStorage.setItem('mh_hue',id);localStorage.setItem('v3_theme',id);}
+    document.querySelectorAll('.v2-theme-card').forEach(function(c){c.classList.toggle('on',c.dataset.id===id);});
+    try{if(typeof thBgRefresh==='function')thBgRefresh();}catch(e){}
+    window.dispatchEvent(new CustomEvent('unified-theme-change',{detail:{id:id}}));
+  }catch(e){}
+};
+(function(){
+  try{
+    var id=localStorage.getItem('mh_hue')||localStorage.getItem('v3_theme')||'liquid';
+    window.setUnifiedTheme(id,false);
+  }catch(e){}
+})();
+
 
 function v2ThemeGet(){
   try{return localStorage.getItem('v3_theme')||'liquid';}catch(e){return 'liquid';}
 }
 function v2ThemeSet(id,save=true){
+  if(typeof window.setUnifiedTheme==="function"){window.setUnifiedTheme(id,save);}
   const t=V2_THEMES.find(x=>x.id===id);if(!t)return;
   document.documentElement.setAttribute('data-v3',id);
   if(save){try{localStorage.setItem('v3_theme',id);}catch(e){}}
@@ -57411,6 +57595,139 @@ async function v3DCLoad(){
 })();
 </script>
 
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   v4.3.0 P1 · 特效引擎 JS（localStorage: mh_fx）
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  const FX=[
+    {id:'sakura', n:'樱花飘落', ic:'🌸'},
+    {id:'rain',   n:'雨滴透镜', ic:'🌧️'},
+    {id:'aurora', n:'极光流动', ic:'✨'},
+    {id:'stars',  n:'星空闪烁', ic:'⭐'},
+    {id:'grid',   n:'科技网格', ic:'▦'},
+    {id:'scan',   n:'扫描线',   ic:'📺'},
+    {id:'wave',   n:'波浪',     ic:'🌊'},
+    {id:'meteor', n:'流星',     ic:'☄️'},
+    {id:'bubble', n:'气泡',     ic:'🫧'},
+    {id:'caustic',n:'焦散光',   ic:'💠'},
+    {id:'sheen',  n:'流光',     ic:'⚡'},
+    {id:'noise',  n:'胶片颗粒', ic:'🎞️'},
+    {id:'paper',  n:'纸纹',     ic:'📄'},
+    {id:'ink',    n:'水墨',     ic:'🖌️'},
+    {id:'sunset', n:'夕阳',     ic:'🌅'},
+    {id:'film',   n:'电影黑边', ic:'🎬'},
+    {id:'fireworks', n:'烟花', ic:'🎆'},
+    {id:'confetti',  n:'彩带', ic:'🎊'},
+    {id:'fireflies', n:'萤火虫', ic:'✨'},
+    {id:'leaf',      n:'落叶', ic:'🍂'},
+    {id:'ripple',    n:'涟漪', ic:'💧'},
+    {id:'vignette',  n:'暗角', ic:'◼'},
+    {id:'chromatic', n:'色差', ic:'🌈'},
+    {id:'glitch',    n:'故障', ic:'📴'}
+  ];
+  window.FX_LIST=FX;
+  const DEF={on:['sakura','aurora'],strength:1,speed:1};
+  function fxGet(){
+    try{const j=JSON.parse(localStorage.getItem('mh_fx')||'null');
+      if(j&&Array.isArray(j.on))return{on:j.on,strength:j.strength||1,speed:j.speed||1};}
+    catch(e){}
+    return JSON.parse(JSON.stringify(DEF));
+  }
+  window.fxGet=fxGet;
+  function fxEnsureSakura(){
+    if(document.querySelector('.fx-sakura'))return;
+    const a=document.getElementById('aurora'); if(!a)return;
+    const d=document.createElement('div'); d.className='fx-sakura';
+    let h='';
+    for(let i=0;i<20;i++){
+      const l=(Math.random()*96).toFixed(1);
+      const del=(Math.random()*16).toFixed(1);
+      const dur=(9+Math.random()*8).toFixed(1);
+      const sz=(8+Math.random()*11).toFixed(0);
+      h+='<i style="--sl:'+l+'%;--sd:'+dur+'s;--fs:'+sz+'px;animation-delay:-'+del+'s"></i>';
+    }
+    d.innerHTML=h; a.appendChild(d);
+  }
+  function fxApply(cfg){
+    cfg=cfg||fxGet();
+    const on=(cfg.on||[]).filter(id=>FX.some(x=>x.id===id));
+    document.body.setAttribute('data-fx',on.join(' '));
+    document.body.style.setProperty('--fx-strength',String(cfg.strength||1));
+    document.body.style.setProperty('--fx-speed',String(cfg.speed||1));
+    if(on.indexOf('sakura')>=0)fxEnsureSakura();
+    try{localStorage.setItem('mh_fx',JSON.stringify({on:on,strength:cfg.strength||1,speed:cfg.speed||1}));}catch(e){}
+  }
+  window.fxApply=fxApply;
+  window.fxToggle=function(id){
+    const c=fxGet(), i=c.on.indexOf(id);
+    if(i>=0)c.on.splice(i,1); else c.on.push(id);
+    fxApply(c);
+    if(typeof v2RenderTheme==='function')v2RenderTheme();
+    if(typeof toast==='function')toast('特效已更新：'+id,'ok');
+  };
+  window.fxSetRange=function(k,v){
+    const c=fxGet(); c[k]=Number(v)/100; fxApply(c);
+    const el=document.getElementById('v43_'+k+'_val'); if(el)el.textContent=Math.round(Number(v))+'%';
+  };
+  window.fxReset=function(){fxApply(JSON.parse(JSON.stringify(DEF)));
+    if(typeof v2RenderTheme==='function')v2RenderTheme();
+    if(typeof toast==='function')toast('特效已恢复默认（樱花+极光）','ok');};
+
+  // 主题中心内渲染特效面板（供 v2RenderThemeCenter 调用）
+  window.fxPanelHTML=function(){
+    const c=fxGet();
+    return '<h3 style="margin:20px 0 10px">✨ 视觉特效（可多选叠加 · 与主题独立）</h3>'
+      +'<div class="sub" style="margin:-4px 0 10px">选中的特效会叠加在当前主题之上，手机端自动降密度。共 '+FX.length+' 种。</div>'
+      +'<div class="v43-fx-grid">'
+      +FX.map(x=>'<div class="v43-fx-chip '+(c.on.indexOf(x.id)>=0?'on':'')+'" onclick="fxToggle(\''+x.id+'\')">'
+        +'<span class="ic">'+x.ic+'</span>'+x.n
+        +(c.on.indexOf(x.id)>=0?'<span class="on-mark">✓</span>':'')+'</div>').join('')
+      +'</div>'
+      +'<div style="margin-top:14px;max-width:520px;display:grid;gap:12px">'
+      +'<label style="display:block"><b>特效强度 <span id="v43_strength_val">'+Math.round((c.strength||1)*100)+'%</span></b>'
+      +'<input class="v43-fx-range" type="range" min="20" max="150" value="'+Math.round((c.strength||1)*100)+'" oninput="fxSetRange(\'strength\',this.value)"></label>'
+      +'<label style="display:block"><b>动画速度 <span id="v43_speed_val">'+Math.round((c.speed||1)*100)+'%</span></b>'
+      +'<input class="v43-fx-range" type="range" min="40" max="200" value="'+Math.round((c.speed||1)*100)+'" oninput="fxSetRange(\'speed\',this.value)"></label>'
+      +'<button class="btn" onclick="fxReset()">↺ 恢复默认特效（樱花 + 极光）</button>'
+      +'</div>';
+  };
+
+  // 启动即应用（DOMContentLoaded 或立即）
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>fxApply());
+  else fxApply();
+})();
+
+/* ★ v5.6.0：特效面板自动挂到主题中心（两处入口都可见） */
+(function(){
+  function mount(){
+    var cards=document.querySelectorAll('.v2-theme-card');
+    if(!cards.length)return false;
+    var host=cards[0].parentElement;
+    if(!host||document.getElementById('v56FxPanel'))return true;
+    var p=document.createElement('div');p.id='v56FxPanel';
+    p.style.cssText='grid-column:1/-1;margin-top:12px;padding:12px;border:1px solid var(--v3-line,rgba(255,255,255,.14));border-radius:12px';
+    p.innerHTML='<div style="font-size:13px;font-weight:700;margin-bottom:8px">✨ 视觉特效（24 种 · 可多选叠加）</div>'
+      +'<div id="v56FxGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px"></div>';
+    host.appendChild(p);
+    renderFxGrid();
+    return true;
+  }
+  function renderFxGrid(){
+    var g=document.getElementById('v56FxGrid');if(!g||!window.FX_LIST)return;
+    var on=(window.fxGet?window.fxGet().on:[])||[];
+    g.innerHTML=window.FX_LIST.map(function(x){
+      var active=on.indexOf(x.id)>=0;
+      return '<div onclick="fxToggle(\''+x.id+'\')" title="'+x.n+'" style="cursor:pointer;padding:7px;border-radius:9px;text-align:center;'
+        +'border:1px solid '+(active?'#38bdf8':'rgba(255,255,255,.14)')+';background:'+(active?'rgba(56,189,248,.14)':'rgba(255,255,255,.04)')+';font-size:11px">'
+        +'<span style="display:block;font-size:16px">'+x.ic+'</span>'+x.n+'</div>';
+    }).join('');
+  }
+  var t=setInterval(function(){if(mount())clearInterval(t);},400);
+  setTimeout(function(){clearInterval(t);},30000);
+  window.addEventListener('unified-theme-change',renderFxGrid);
+})();
+</script>
 </body>
 
 </html>
