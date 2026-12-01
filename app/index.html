@@ -13488,97 +13488,14 @@ html[data-v3] .v2-panel{min-width:0 !important;overflow:hidden !important}
   html[data-v3] .sidebar,html[data-v3] .topbar{background:var(--v3-panel) !important}
 }
 
-<style id="v43-fx-engine">
-/* ═══════════════════════════════════════════════════════════════
-   v4.3.0 P1 · 独立特效引擎（16 特效可多选叠加，与主题完全解耦）
-   锚点：body[data-fx~="id"]；强度 --fx-strength；速度 --fx-speed
-   ═══════════════════════════════════════════════════════════════ */
-:root{--fx-strength:1;--fx-speed:1}
-
-/* ① 解锁 V3 引擎对 aurora 的 .12 !important 压制（仅当用户选了特效） */
-body[data-fx] #aurora{opacity:1 !important;overflow:hidden !important}
-/* ② 先清空所有旧特效层，再按 data-fx 精确开启（覆盖 39 处主题硬耦合） */
-body[data-fx] #aurora .au-bgx:not(.au-bgimg),
-body[data-fx] #aurora .au-orb,
-body[data-fx] #aurora .au-ring{opacity:0 !important}
-body[data-fx~="aurora"] #aurora .au-orb{opacity:calc(var(--fx-strength) * .92) !important}
-body[data-fx~="aurora"] #aurora .au-ring{opacity:calc(var(--fx-strength) * .5) !important}
-body[data-fx~="rain"]   #aurora .au-rain{opacity:calc(var(--fx-strength) * .9) !important}
-body[data-fx~="grid"]   #aurora .au-grid{opacity:calc(var(--fx-strength) * .6) !important}
-body[data-fx~="stars"]  #aurora .au-stars{opacity:calc(var(--fx-strength) * .85) !important}
-body[data-fx~="scan"]   #aurora .au-scan{opacity:calc(var(--fx-strength) * .5) !important}
-body[data-fx~="wave"]   #aurora .au-wave{opacity:calc(var(--fx-strength) * .65) !important}
-body[data-fx~="meteor"] #aurora .au-meteor{opacity:calc(var(--fx-strength)) !important}
-body[data-fx~="bubble"] #aurora .au-bubble{opacity:calc(var(--fx-strength) * .8) !important}
-body[data-fx~="caustic"] #aurora .au-caustic{opacity:calc(var(--fx-strength) * .7) !important}
-body[data-fx~="sheen"]  #aurora .au-sheen{opacity:calc(var(--fx-strength) * .75) !important}
-body[data-fx~="film"]   #aurora .au-film{opacity:calc(var(--fx-strength) * .5) !important}
-body[data-fx~="sunset"] #aurora .au-sunset{opacity:calc(var(--fx-strength) * .8) !important}
-body[data-fx~="paper"]  #aurora .au-paper{opacity:calc(var(--fx-strength) * .4) !important}
-body[data-fx~="ink"]    #aurora .au-ink{opacity:calc(var(--fx-strength) * .45) !important}
-
-/* ③ 手机端：从 display:none 改为降密度（不再一刀切隐藏） */
-@media(max-width:760px){
-  body[data-fx] #aurora,body[data-fx] .au-orb,body[data-fx] .au-ring,
-  body[data-fx] .au-bgx,body[data-fx] .au-ripple{display:block !important}
-  body[data-fx] #aurora{opacity:.7 !important}
-  /* 降密度：粒子数与模糊减半，保证低端机流畅 */
-  body[data-fx] .au-rain i:nth-child(n+9){display:none !important}
-  body[data-fx] .au-stars i:nth-child(n+7){display:none !important}
-  body[data-fx] .fx-sakura i:nth-child(n+13){display:none !important}
-}
-
-/* ④ 新建特效：樱花飘落（DOM 由 JS 注入，纯 CSS 动画） */
-.fx-sakura{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;z-index:8;
-  transition:opacity .5s ease}
-body[data-fx~="sakura"] .fx-sakura{opacity:var(--fx-strength) !important}
-.fx-sakura i{position:absolute;top:-6%;left:var(--sl,10%);
-  width:var(--fs,12px);height:var(--fs,12px);
-  border-radius:80% 0 80% 0;
-  background:linear-gradient(135deg,#ffe4ec,#fda4af 55%,#fb7185);
-  box-shadow:inset 0 0 2px rgba(255,255,255,.55),0 2px 5px rgba(244,114,182,.28);
-  opacity:.9;animation:fxSakuraFall var(--sd,12s) linear infinite;
-  will-change:transform}
-@keyframes fxSakuraFall{
-  0%{transform:translate3d(0,-12vh,0) rotate(0deg);opacity:0}
-  7%{opacity:.9}
-  88%{opacity:.75}
-  100%{transform:translate3d(14vw,112vh,0) rotate(560deg);opacity:0}
-}
-
-/* ⑤ 新建特效：胶片颗粒（noise，用伪元素避免新 DOM） */
-body[data-fx~="noise"] #aurora::after{content:'';position:absolute;inset:0;z-index:7;pointer-events:none;
-  opacity:calc(var(--fx-strength) * .16);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
-
-/* ⑥ 速度控制：把 --fx-speed 乘入主要动画时长 */
-body[data-fx] .au-rain i{animation-duration:calc(var(--sl-t,8s) / var(--fx-speed)) !important}
-body[data-fx] .au-stars i{animation-duration:calc(var(--tw,3.5s) / var(--fx-speed)) !important}
-body[data-fx] .au-meteor i{animation-duration:calc(var(--mt,5s) / var(--fx-speed)) !important}
-body[data-fx] .fx-sakura i{animation-duration:calc(var(--sd,12s) / var(--fx-speed)) !important}
-body[data-fx] #aurora .au-orb{animation-duration:calc(24s / var(--fx-speed)) !important}
-
-/* ⑦ 动效降级：尊重系统"减少动态" */
-@media(prefers-reduced-motion:reduce){
-  body[data-fx] .fx-sakura i,
-  body[data-fx] #aurora .au-orb,
-  body[data-fx] #aurora .au-rain i,
-  body[data-fx] #aurora .au-stars i,
-  body[data-fx] #aurora .au-meteor i{animation:none !important}
-  body[data-fx] .fx-sakura i{top:20%;opacity:.5 !important}
-}
-
-/* ⑧ 特效面板 UI */
-.v43-fx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
-.v43-fx-chip{position:relative;padding:11px 9px;border:1px solid var(--v3-line,rgba(255,255,255,.14));
-  border-radius:11px;cursor:pointer;user-select:none;transition:.18s ease;
-  background:var(--v3-glass,rgba(24,28,44,.5));text-align:center;font-size:12px}
-.v43-fx-chip:hover{transform:translateY(-2px)}
-.v43-fx-chip.on{border-color:var(--v3-accent,#8b5cf6);
-  box-shadow:0 0 0 2px var(--v3-accent-soft,rgba(139,92,246,.14)),0 6px 18px rgba(0,0,0,.25)}
-.v43-fx-chip .ic{font-size:19px;display:block;margin-bottom:5px}
-.v43-fx-chip .on-mark{position:absolute;top:4px;right:6px;font-size:10px;color:var(--v3-accent,#8b5cf6)}
-.v43-fx-range{width:100%;accent-color:var(--v3-accent,#8b5cf6)}
+/* V1.54 吞噬检修 */
+/* V1.54 吞噬检修 */
+.e2-search{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.e2-search input{flex:1;min-width:220px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:8px;color:var(--text,#e8e8e8);padding:8px 12px;font-size:14px}
+.e2-rowbad{background:rgba(255,80,80,.08)}
+.e2-primary{background:linear-gradient(135deg,#2a7,#185)!important;color:#fff!important;border-color:#2a8!important}
+.e2-actrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-top:6px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.03);flex-wrap:wrap}
+.e2-green{color:#3c6}
 <style id="v51-live-dash">
 /* ═══════════════════════════════════════════════════════════════
    v5.1.0 实时观看仪表盘 · 参考 V1.46 樱花玻璃版重做
@@ -13632,7 +13549,7 @@ body[data-livebg="1"] #v51_livebg{opacity:1}
 /* ③ 全局防横向溢出 */
 html,body{max-width:100vw;overflow-x:hidden}
 .v2-shell,.v2-grid,.ld-wrap{max-width:100%;box-sizing:border-box}
-/* 修复 V2 网格列在手机端溢出 */
+/* 修复 V2 网格列在手机端溢出（v2-col-5/7/4 宽 427 > 412） */
 @media(max-width:760px){.v2-grid{display:flex;flex-direction:column;gap:10px}
   .v2-grid>div{width:100%!important;max-width:100%;box-sizing:border-box}}
 .ld-poster{width:132px;height:186px;object-fit:cover;border-radius:11px;display:block;
@@ -14297,6 +14214,7 @@ const TABS = [
 
   {id:'settings', ic:'🔑', name:'设置'},
   {id:'theme', ic:'🎨', name:'外观与主题'},
+  {id:'fxcenter', ic:'✨', name:'特效中心'},
   {id:'v3', ic:'🏗️', name:'插件平台 V3'},
 
   {id:'kg_mdc', ic:'🎴', name:'MDC-NG 刮削'},
@@ -15847,6 +15765,7 @@ function switchTab(id){
   try{ localStorage.setItem(TAB_KEY, id); }catch(e){}
 
   if(id==='theme'){ v2RenderTheme(); document.getElementById('ptitle').textContent='外观与主题'; return; }
+    if(id==='fxcenter'){ const vv=document.getElementById('view'); if(vv&&typeof v2RenderFxCenter==='function')vv.innerHTML=v2RenderFxCenter(); document.getElementById('ptitle').textContent='特效中心'; return; }
   const t=TABS.find(x=>x.id===id)||TABS[0];
 
   document.getElementById('ptitle').textContent=t.name;
@@ -16244,7 +16163,10 @@ const EF2_TABS=[{k:'overview',n:'节点总览',i:'🩺'},{k:'cross',n:'三端同
  {k:'node',n:'节点控制',i:'🎛️'},{k:'ops',n:'操作历史',i:'📜'},
  {k:'tmdb',n:'TMDB 元数据',i:'🧪'},
  {k:'playcheck',n:'不可播检修',i:'🎬'},
- {k:'v4import',n:'入库兜底',i:'🎬'}];
+ {k:'v4import',n:'入库兜底',i:'🎬'},
+ {k:'v4import',n:'入库兜底',i:'🎬'},
+ {k:'v4import',n:'入库兜底',i:'🎬'},
+ {k:'swallow',n:'吞噬检修',i:'🕳️'}];
 const EF2_NODE_META=[
  {k:'cloud115',n:'115 网盘',i:'☁️'},{k:'mtPoll',n:'MT 定期轮询',i:'🔄'},
  {k:'mtOrganize',n:'整理落位',i:'📦'},{k:'strmGen',n:'STRM 生成',i:'📝'},
@@ -16256,6 +16178,103 @@ function ef2Tag(s){return '<span class="e2-tag e2-'+esc(s||'unknown')+'">'+esc(E
 function ef2Dot(s){return '<i class="e2-dot e2-'+esc(s||'unknown')+'"></i>';}
 function ef2Now(){const d=new Date();return d.toTimeString().slice(0,8);}
 
+/* ── Tab8 吞噬检修（分组层假 Series 诊断 + 单剧补录修复） ── */
+let EF2_SW_ALLOW=null, EF2_LAYERS=null, EF2_RESCUE=null;
+async function ef2ViewSwallow(b){
+  hLoad(b);
+  try{
+    const [ly,rs]=await Promise.all([
+      apiGet('/api/embyfix/v2/layers?which='+EF2_WHICH,30000),
+      apiGet('/api/embyfix/v2/rescue/status',15000)]);
+    EF2_LAYERS=ly;EF2_RESCUE=rs;
+    const fake=ly.fake||[];
+    let h='<div class="card"><h3 style="margin:0 0 8px">🕳️ 分组层吞噬体检 <span class="sub" style="font-weight:400">被识别成"一部剧"、实则吞了 N 部剧的假 Series</span></h3>'+
+      '<div class="sub">检出 <b class="'+(fake.length?'e2-red':'e2-green')+'">'+fake.length+'</b> 个假剧分组层'+(fake.length?'：':'（当前实例没有，很好）')+'</div>';
+    if(fake.length){
+      h+='<div class="e2-scroll" style="max-height:230px;margin-top:8px"><table class="e2-tbl"><thead><tr><th>假剧名</th><th>吞了多少季(=剧)</th><th>路径</th><th>操作</th></tr></thead><tbody>';
+      fake.forEach(function(f){
+        h+='<tr><td><b>'+esc(f.name)+'</b></td><td class="e2-red">'+f.seasons+'</td><td><code>'+esc(f.path)+'</code></td>'+
+          '<td><button class="e2-mini" onclick="ef2SwallowDiag(\''+esc(f.name)+'\')">查被吞剧</button></td></tr>';
+      });
+      h+='</tbody></table></div>';
+    }
+    h+='<div class="e2-warn" style="margin-top:8px">⚠️ 根治（整层重建）属库级变更需单独授权；此处提供<b>单剧补录</b>即时修复 + 诊断。严禁 Emby <code>DELETE /Items/{Id}</code>（会连物理文件删）。</div></div>';
+    h+='<div class="card"><h3 style="margin:0 0 8px">🔎 查某剧是否被吞</h3>'+
+      '<div class="e2-search"><input id="e2_sw_term" placeholder="输入剧名，如：风骚律师 / 毒枭" value="'+esc((EF2_SW_ALLOW||{}).term||'')+'" onkeydown="if(event.key===\'Enter\')ef2SwallowDiag()">'+
+      '<button class="e2-mini" onclick="ef2SwallowDiag()">🔍 诊断</button></div>'+
+      '<div id="e2_sw_result">'+(EF2_SW_ALLOW?ef2SwallowHTML(EF2_SW_ALLOW):'<span class="sub">输入剧名点「诊断」，会显示它在 Emby 里是被当成独立剧、还是被吞进假剧（SeriesName≠自己）。</span>')+'</div></div>';
+    h+='<div class="card"><h3 style="margin:0 0 8px">🚑 补录区 <span class="sub" style="font-weight:400">已修复的独立剧（实体 strm + tvshow.nfo）</span></h3>'+
+      '<div id="e2_rescue_body">'+ef2RescueHTML(rs)+'</div></div>';
+    b.innerHTML=h;
+  }catch(e){b.innerHTML='<div class="card e2-warn">加载失败: '+esc(String(e))+'</div>';}
+}
+function hLoad(b){if(b)b.innerHTML='<div class="card"><span class="sub">加载中…</span></div>';}
+function ef2SwallowHTML(d){
+  const rows=d.rows||[];
+  let h='<div class="sub" style="margin:6px 0">命中 '+rows.length+' 条'+(d.swallowed?' · <b class="e2-red">'+d.swallowed+' 条被吞</b>':' · <b class="e2-green">未被吞</b>')+' · 耗时 '+(d.secs||0)+'s</div>';
+  if(!rows.length)return h+'<div class="sub">Emby 里没搜到这个剧名。</div>';
+  h+='<div class="e2-scroll" style="max-height:280px"><table class="e2-tbl"><thead><tr><th>类型</th><th>名称</th><th>所属 Series</th><th>TMDB</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    h+='<tr'+(r.swallowed?' class="e2-rowbad"':'')+'>'+
+      '<td>'+esc(r.type)+'</td><td>'+(r.poster?'🖼 ':'')+'<b>'+esc(r.name)+'</b></td>'+
+      '<td>'+(r.seriesName?esc(r.seriesName):'<span class="sub">—</span>')+'</td>'+
+      '<td>'+esc(r.tmdb||'—')+'</td>'+
+      '<td>'+(r.swallowed?'<span class="e2-tag e2-fail">被吞</span>':'<span class="e2-tag e2-ok">正常</span>')+'</td>'+
+      '<td>'+(r.type==='Series'&&r.id?'<button class="e2-mini" onclick="ef2SwallowRefresh(\''+esc(r.id)+'\')">⚡ 单剧刷新</button>':'')+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  if((d.local||[]).length&&d.swallowed){
+    h+='<div style="margin-top:10px"><div class="sub">本地 STRM 有这部剧，可一键补录成独立剧（不动原文件）：</div>';
+    d.local.forEach(function(l){
+      h+='<div class="e2-actrow"><span>'+esc(l.name)+' <span class="sub">['+esc(l.tmdbid||'?')+'] · '+esc(l.lib)+'</span></span>'+
+        '<button class="e2-mini" onclick="ef2Rescue(\''+ef2Arg(l.path)+'\',false)">🚑 预览补录</button>'+
+        '<button class="e2-mini e2-primary" onclick="ef2Rescue(\''+ef2Arg(l.path)+'\',true)">✅ 执行补录</button></div>';
+    });
+    h+='</div>';
+  }
+  return h;
+}
+async function ef2SwallowDiag(preset){
+  const inp=document.getElementById('e2_sw_term');
+  const term=(preset!==undefined?preset:(inp?inp.value:'')).trim();
+  if(!term){toast('请输入剧名','err');return;}
+  const box=document.getElementById('e2_sw_result');
+  if(box)box.innerHTML='<span class="sub">诊断中…</span>';
+  try{
+    const d=await apiGet('/api/embyfix/v2/swallow?which='+EF2_WHICH+'&term='+encodeURIComponent(term),30000);
+    EF2_SW_ALLOW=d;
+    if(box)box.innerHTML=ef2SwallowHTML(d);
+  }catch(e){if(box)box.innerHTML='<div class="e2-warn">诊断失败: '+esc(String(e))+'</div>';}
+}
+async function ef2SwallowRefresh(sid){
+  try{
+    const d=await apiPost('/api/embyfix/v2/refresh',{which:EF2_WHICH,scope:'item',target:sid});
+    toast((d.ok?'单剧刷新已触发':'刷新失败')+' · HTTP '+(d.steps||[]).map(function(s){return s.msg;}).join(','),d.ok?'ok':'err');
+  }catch(e){toast('刷新失败: '+e,'err');}
+}
+function ef2RescueHTML(rs){
+  const dirs=rs.dirs||[];
+  if(!dirs.length)return '<span class="sub">补录区为空。上面诊断出被吞剧后，点「执行补录」即可修复。</span>';
+  let h='<div class="sub">共 '+dirs.length+' 部已补录 · '+dirs.reduce(function(a,x){return a+(x.strm_n||0);},0)+' 个 strm</div><div class="e2-scroll" style="max-height:200px;margin-top:6px"><table class="e2-tbl"><thead><tr><th>剧名</th><th>strm</th><th>tvshow.nfo</th></tr></thead><tbody>';
+  dirs.forEach(function(x){h+='<tr><td>'+esc(x.name)+'</td><td>'+x.strm_n+'</td><td>'+(x.has_nfo?'<span class="e2-tag e2-ok">有</span>':'<span class="e2-tag e2-warn">缺</span>')+'</td></tr>';});
+  return h+'</tbody></table></div>';
+}
+async function ef2Rescue(path,doIt){
+  if(!doIt){
+    try{
+      const d=await apiPost('/api/embyfix/v2/rescue',{which:EF2_WHICH,show_dir:path,dry_run:true});
+      toast('预览：'+esc(d.name||'?')+' · '+(d.strm_n||0)+' 个 strm · '+(d.exists?'补录区已存在':'可补录'),'ok');
+    }catch(e){toast('预览失败: '+e,'err');}
+    return;
+  }
+  if(!confirm('确认把这部剧实体复制到补录区？不改原文件，可回退。'))return;
+  try{
+    const d=await apiPost('/api/embyfix/v2/rescue',{which:EF2_WHICH,show_dir:path,dry_run:false});
+    toast(d.ok?('补录成功：'+(d.strm_n||0)+' strm。请到「节点控制」执行扫描让 Emby 识别'):('补录失败：'+(d.msg||'')),d.ok?'ok':'err');
+    const rs=await apiGet('/api/embyfix/v2/rescue/status',15000);EF2_RESCUE=rs;
+    const rb=document.getElementById('e2_rescue_body');if(rb)rb.innerHTML=ef2RescueHTML(rs);
+  }catch(e){toast('补录失败: '+e,'err');}
+}
 function renderEmbyFixV2(){
   const v=document.getElementById('view'); if(!v)return;
   v.innerHTML=
@@ -16303,6 +16322,10 @@ function ef2RenderBody(){
   else if(EF2_TAB==='ops')ef2ViewOps(b);
   else if(EF2_TAB==='tmdb')ef2ViewTmdb(b);
   else if(EF2_TAB==='playcheck')ef2ViewPlaycheck(b);
+  else if(EF2_TAB==='v4import')ef2ViewV4(b);
+  else if(EF2_TAB==='v4import')ef2ViewV4(b);
+  else if(EF2_TAB==='v4import')ef2ViewV4(b);
+  else if(EF2_TAB==='swallow')ef2ViewSwallow(b);
 }
 
 /* ── Tab1 节点总览 ── */
@@ -16595,6 +16618,8 @@ const EF3_FIELDS=[['cover','封面'],['title','集标题'],['plot','剧情简介
 
 /* ── Tab: 不可播集检修（Size=NULL 失效集）── */
 let EF2_PLAY_ROWS=[];
+
+/* ── Tab: 入库兜底（备用方案·第二备选）── */
 /* V4_FRONT_START */
 /* ── Tab: 入库兜底（备用方案·第二备选）── */
 let EF2_V4_ROWS=[], EF2_V4_SEL={}, EF2_V4_WATCH=null;
@@ -19390,7 +19415,7 @@ async function renderRenameLegacy(host){
 
     +'<div class="row" style="margin-top:10px;flex-wrap:wrap">'
 
-    +'<input id="RN_DIR" placeholder="目录：/主号/待整理/... 或本地 {{MH_VOL1}}/..." style="flex:1;min-width:280px" '
+    +'<input id="RN_DIR" placeholder="目录：/主号/待整理/... 或本地 /vol1/1000/..." style="flex:1;min-width:280px" '
 
     +'onchange="rnGuess()">'
 
@@ -25494,18 +25519,10 @@ function ovSessBuildFilter(){
   const opt=(v,lab,n,tone)=>'<button class="btn sm'+(OVS.srv===v?' acc':'')+'" '
     +'onclick="ovSessSetFilter(\''+v+'\')" '+(tone?('style="border-color:'+tone+'"'):'')+'>'
     +lab+' <b style="font-variant-numeric:tabular-nums">'+n+'</b></button>';
-  // ★★ v5.0.0：来源筛选条按用户绑定的 N 实例自动生成（内置两家常驻，额外实例追加）
-  let h=opt('','全部',nAll,'');
-  const _regs=(typeof vwRegGet==='function')?vwRegGet():[];
-  const _pal=['','#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
-  _regs.forEach((x,i)=>{
-    const tone=_pal[(i+1)%_pal.length];
-    const lab=(i===0?'🎬 ':(i===1?'🔞 ':'📺 '))+esc(x.name||x.key);
-    h+=opt(x.key,lab,cnt[x.key]||0,tone);
-  });
-  // 兜底：注册表未就绪时仍显示内置两家
-  if(!_regs.length){h+=opt('emby','🎬 KFC',cnt['emby']||0,'')+opt('emby_adult','🔞 KFC2',cnt['emby_adult']||0,'');}
-  bar.innerHTML=h;
+  // ★ KFC2 常驻：用户明确要「单独列一个 KFC2 播放列表」，即使此刻 0 人在播也要能看到入口
+  bar.innerHTML=opt('','全部',nAll,'')
+    +opt('emby','🎬 KFC',cnt['emby']||0,'')
+    +opt('emby_adult','🔞 KFC2',cnt['emby_adult']||0,'');
   ovSessApplyFilter();
 }
 function ovSessSetFilter(v){ OVS.srv=(OVS.srv===v?'':v); ovSessBuildFilter(); }
@@ -34780,8 +34797,6 @@ async function renderCvConsole(){
     +'<div class="nd-split">'
       +ndCard('🧾 运行日志 · Run Log','<div class="row" style="gap:6px;margin-bottom:8px" id="cv_logfilter"></div><div class="nd-log" id="cv_log"></div>')
       +ndCard('⚡ 秒传机制 · Rapid Upload','<div class="nd-note" id="cv_note"></div>')
-      +ndCard('🔍 文件同一性对比','<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn sm acc" onclick="cvCompareRun()">开始对比 CK vs 115</button><span class="nd-mini" id="cv_cmp_hint">按「精确字节+头尾256KB哈希」判定是否同一文件</span></div><div id="cv_cmp"></div>')
-      +ndCard('📋 文件对账','<div class="nd-note" id="cv_reconcile"></div>')
     +'</div>'
     +'<div class="nd-split">'
       +ndCard('🔗 数据链路','<div id="cv_flow"></div>')
@@ -34851,17 +34866,6 @@ async function cvLoad(){
   if(lf)lf.innerHTML=['all|全部','ok|成功','err|失败'].map(o=>{const p=o.split('|');
     return '<button class="btn sm'+(CV.logFilter===p[0]?' acc':'')+'" onclick="CV.logFilter=\''+p[0]+'\';cvLogRender(window.__cvD)">'+p[1]+'</button>';}).join('');
   cvLogRender(d);
-  // ★ v4.2.23 对账结果：源/落地/缺失，保证一个不缺
-  const rc=d.reconcile;
-  if(rc){
-    const missing=(rc.missing||[]);
-    const rtxt='<b>📋 文件对账（保证一个不缺）</b><br>源清单 <b>'+(rc.src_total||0)+'</b> · 完成 <b>'+(rc.done||0)+'</b> · 115 已核实 <b>'+(rc.verified||0)+'</b> · 待转 <b>'+(rc.pending||0)+'</b>'
-      +'<br>'+(rc.ok?'<span style="color:#4ade80">✅ 全部已核实落地，无缺失</span>':'<span style="color:#f87171">⚠ 缺失 '+(rc.missing||[]).length+' 个（见下）</span>')
-      +(missing.length?'<br><span style="color:#fca5a5;font-size:11px">'+missing.slice(0,8).map(x=>esc((x.rel||'').split('/').pop())).join('、')+'</span>':'')
-      +'<br><span class="nd-mini">核对时间 '+(rc.checked_at||'')+'</span><br><br>';
-    const ntR=document.getElementById('cv_reconcile');
-    if(ntR)ntR.innerHTML=rtxt;
-  }
   const nt=document.getElementById('cv_note');
   if(nt)nt.innerHTML='<b>结论：不存在「夸克秒传到 115」。</b><br>115 秒传只在 <b>115 云端已存在相同 SHA1</b> 时成立：只提交哈希即瞬间入库、不传数据。'
     +'夸克与 115 哈希库互不共享，跨盘不保证秒传；热门资源可能命中，冷门/私有文件必然实传。<br><br>'
@@ -34913,10 +34917,9 @@ function _cvPaintMeta(card,m,t){
   const s=card.querySelector('.cv-ms'); if(!s)return;
   if(m.ok){
     const mp=card.querySelector('.cv-mp');
-    if(m.poster&&mp&&!mp.querySelector('img'))mp.innerHTML='<img src="'+esc(m.poster)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">';
+    if(m.poster&&mp&&!mp.querySelector('img'))mp.innerHTML='<img src="'+esc(m.poster)+'" alt="" loading="lazy">';
     const yr=m.year?(' · '+m.year):''; const vote=m.vote?(' · ★'+Number(m.vote).toFixed(1)):'';
-    const srcTag=m.source?(' <span style="font-size:10px;opacity:.65">['+esc(m.source)+']</span>'):'';
-    s.innerHTML='<a href="'+esc(m.tmdb_url||'#')+'" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none">'+esc(m.title||t)+yr+vote+' ↗</a>'+srcTag;
+    s.innerHTML='<a href="'+esc(m.tmdb_url)+'" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none">'+esc(m.title||t)+yr+vote+' ↗</a>';
     card.setAttribute('data-url',m.tmdb_url||'');
     card.title=(m.overview||m.title||'');
     card.onclick=function(e){ if(e.target.tagName==='A')return; if(this.dataset.url)window.open(this.dataset.url,'_blank'); };
@@ -34929,7 +34932,7 @@ function cvMediaWallRender(d){
   const el=document.getElementById('cv_mediawall'); if(!el)return;
   const fs=((d.folder_stats||{}).detail||[]).filter(x=>x.folder&&x.folder!=='(根)');
   if(!fs.length){ el.innerHTML='<div class="sub">暂无媒体文件夹</div>'; return; }
-  el.innerHTML='<div class="nd-mini" style="margin-bottom:9px">🎬 媒体封面 · Media Wall（TMDB 海报 + 源截图双保险；点击跳转 TMDB）</div>'
+  el.innerHTML='<div class="nd-mini" style="margin-bottom:9px">🎬 媒体封面 · Media Wall（点击跳转 TMDB）</div>'
     +'<div class="cv-mw">'+fs.map(f=>{
       const t=_cvTitleFromFolder(f.folder);
       return '<div class="cv-mc" id="cv_mc_'+cvHash(t)+'">'
@@ -34945,65 +34948,6 @@ function cvMediaWallRender(d){
     if(cached){ _cvPaintMeta(card,cached,t); return; }
     cvMetaOne(f.folder).then(m=>_cvPaintMeta(document.getElementById('cv_mc_'+cvHash(t)),m,t));
   });
-}
-let CV_CMP={running:false,done:false,rows:[]};
-async function cvCompareRun(){
-  if(CV_CMP.running)return;
-  CV_CMP.running=true; CV_CMP.done=false;
-  const box=document.getElementById('cv_cmp');
-  const hint=document.getElementById('cv_cmp_hint');
-  if(box)box.innerHTML='<div class="nd-mini">对比中…（每个文件取头尾各 256KB 算哈希，请稍候）</div>';
-  if(hint)hint.textContent='正在取样对比…';
-  // 取 CK 与 115 都有的候选文件（用队列 item 的 rel + 扫描源）
-  try{
-    const src=await apiGet('/api/q2f/source');
-    const files=((src&&src.files)||[]).map(f=>f.rel||'').filter(Boolean);
-    if(!files.length){ if(box)box.innerHTML='<div class="sub">夸克 CK 源下没有文件</div>'; CV_CMP.running=false; return; }
-    const rows=[]; CV_CMP.rows=rows;
-    for(let i=0;i<files.length;i++){
-      const rel=files[i];
-      if(box)box.innerHTML='<div class="nd-mini">对比中 '+ (i+1) +'/'+ files.length +'…</div>';
-      let r;
-      try{ r=await apiGet('/api/q2f/compare?rel='+encodeURIComponent(rel)); }
-      catch(e){ r={ok:false,detail:'请求失败'}; }
-      if(r&&r.ok&&(r.size_ck||r.size_115))rows.push(r);
-    }
-    CV_CMP.done=true;
-    cvCompareRender();
-  }catch(e){ if(box)box.innerHTML='<div class="sub">对比失败：'+esc(String(e).slice(0,80))+'</div>'; }
-  CV_CMP.running=false;
-}
-function cvCompareRender(){
-  const box=document.getElementById('cv_cmp'); if(!box)return;
-  const rows=CV_CMP.rows||[];
-  if(!rows.length){ box.innerHTML='<div class="sub">无可对比文件</div>'; return; }
-  const same=rows.filter(r=>r.same), diff=rows.filter(r=>!r.same&&r.size_115>0), miss=rows.filter(r=>!r.size_115);
-  let h='<div class="nd-mini" style="margin-bottom:8px">共 '+rows.length+' 个：'
-    +'<span style="color:#4ade80">相同 '+same.length+'</span> · '
-    +'<span style="color:#fca5a5">不同 '+diff.length+'</span> · 115缺失 '+miss.length+'</div>';
-  h+='<table class="nd-tbl"><thead><tr><th>文件</th><th>CK大小</th><th>115大小</th><th>头哈希</th><th>判定</th><th>操作</th></tr></thead><tbody>';
-  rows.forEach((r,i)=>{
-    const nm=esc((r.rel||'').split('/').pop());
-    const col=r.same?'#4ade80':(r.size_115?'#fca5a5':'#fbbf24');
-    const judge=r.same?'✅ 同一文件':(r.size_115?'❌ 不同':'⏳ 115缺失');
-    h+='<tr><td class="nd-mini" title="'+esc(r.rel||'')+'" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nm+'</td>'
-      +'<td>'+(r.size_ck||0)+'</td><td>'+(r.size_115||0)+'</td>'
-      +'<td class="nd-mini" style="font-size:10px">'+esc((r.head_ck||'')+'/'+(r.head_115||''))+'</td>'
-      +'<td style="color:'+col+'">'+judge+'</td>'
-      +'<td>'+(r.same?'<button class="btn sm" onclick="cvCompareDel('+i+')">删重复</button>':'—')+'</td></tr>';
-  });
-  h+='</tbody></table>';
-  box.innerHTML=h;
-}
-async function cvCompareDel(idx){
-  const r=(CV_CMP.rows||[])[idx]; if(!r||!r.same)return;
-  if(!confirm('确定删除夸克端重复文件？\\n'+r.rel+'\\n\\n(115 端已确认同一文件，删除不可恢复)'))return;
-  try{
-    const res=await apiPost('/api/q2f/compare/del',{rels:[r.rel]});
-    alert((res&&res.msg)||'完成');
-    CV_CMP.rows[idx].same=false; CV_CMP.rows[idx].detail='已删除'; CV_CMP.rows[idx].size_ck=0;
-    cvCompareRender();
-  }catch(e){ alert('删除失败：'+String(e).slice(0,80)); }
 }
 function cvHash(s){ let h=0; for(let i=0;i<String(s).length;i++)h=(h*31+String(s).charCodeAt(i))|0; return 'm'+Math.abs(h); }
 function cvFoldersRender(d){
@@ -40447,7 +40391,7 @@ async function ccApply(target,btn){
 
 let DB_ROWS=[], DB_Q='', DB_SRC='';
 
-const OWNER_TG = {{MH_OWNER_TG}};  // 群主 TG（KFC 影音 OWNER，后端无限 V积分+灵石）
+const OWNER_TG = 0;  // 群主 TG（KFC 影音 OWNER，后端无限 V积分+灵石）
 
 let RT_SNAP_LAST=null;
 
@@ -41484,7 +41428,7 @@ async function botLinesCheck(btn){
 
   if(botBad.length){
 
-    html+='<div class="hint" style="margin-top:8px;color:var(--warn)">🔧 修复建议：编辑 <code>{{MH_VOL1}}/docker/kfcgame/config.json</code> 的 <code>emby.lines</code>，'
+    html+='<div class="hint" style="margin-top:8px;color:var(--warn)">🔧 修复建议：编辑 <code>/vol1/1000/docker/kfcgame/config.json</code> 的 <code>emby.lines</code>，'
 
       +'把上面标 ❌ 的条目换成 RT 池里的公网域名线路（见下），然后重启 kfcgame 容器。</div>';
 
@@ -42139,25 +42083,6 @@ async function renderSettings(){
   v.innerHTML=`
 
     <div class="hint" style="margin-bottom:14px">⚙️ <b>控制中心 · 设置</b> —— 所有凭据存在宿主机本地配置文件，保存即生效不外传。改<b>机器人凭据</b>后相关功能（备份私发等）自动启用。</div>
-    <div class="card" id="vwServersCard" style="margin-bottom:14px"><h3>📺 媒体服务器绑定 <span class="sp"></span>
-        <button class="btn sm" onclick="vwServerRefresh()">↻ 刷新</button></h3>
-      <div class="sub">内置 KFC / KFC2 始终存在（凭据零变更）；绑定的第 3 台起自动派生到实时观看、排行榜、筛选条、播报等所有板块。</div>
-      <div id="vwServersList" style="margin-top:10px"><span class="sub">读取中…</span></div>
-      <div id="vwServerForm" style="margin-top:12px;display:none;padding:12px;border:1px solid var(--line);border-radius:10px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input id="vws_name" placeholder="名称（如 KFC3）" style="flex:1;min-width:140px">
-          <input id="vws_addr" placeholder="地址（如 192.168.x.x）" style="flex:1;min-width:160px">
-          <input id="vws_port" type="number" placeholder="端口（如 8097）" style="width:110px">
-          <input id="vws_key" type="password" placeholder="Emby API Key" style="flex:1;min-width:180px">
-        </div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn acc" onclick="vwServerAdd()">测试并添加</button>
-          <button class="btn" onclick="document.getElementById('vwServerForm').style.display='none'">取消</button>
-          <span class="sub" id="vws_msg" style="align-self:center"></span>
-        </div>
-      </div>
-      <button class="btn sm" style="margin-top:10px" onclick="document.getElementById('vwServerForm').style.display='block'">➕ 添加媒体服务器</button>
-    </div>
 
     <div class="card"><h3>🔐 授权与账户 <span class="sp"></span>
 
@@ -42617,7 +42542,7 @@ async function renderSettings(){
 
       <div class="frm">
 
-        <div class="fld"><label><b>私发对象 UID</b>（群主 TG 数字 ID）</label><input id="tg_owner" data-sec="1" type="number" value="${esc(c.tg_owner||'{{MH_OWNER_TG}}')}"><span class="tip">找 @userinfobot 私聊可查自己的数字 ID</span></div>
+        <div class="fld"><label><b>私发对象 UID</b>（群主 TG 数字 ID）</label><input id="tg_owner" data-sec="1" type="number" value="${esc(c.tg_owner||'')}"><span class="tip">找 @userinfobot 私聊可查自己的数字 ID</span></div>
 
         <div class="fld"><label><b>TG Bot Token</b>（留空 = 复用 kfcgame 内置机器人）</label><input id="tg_token" data-sec="1" value="${esc(c.tg_token||'')}" placeholder="123456:ABC-DEF..."><span class="tip">找 @BotFather 创建机器人获取；填了就用这个发通知</span></div>
 
@@ -42831,7 +42756,7 @@ function ctregRender(){
 
         +'<div class="ctreg-row">'
 
-        +'<input id="ct_'+k+'_addr" value="'+esc(x.addr||'')+'" placeholder="NAS 地址，如 {{MH_LAN_IP}}" title="地址" style="flex:1.4;min-width:0">'
+        +'<input id="ct_'+k+'_addr" value="'+esc(x.addr||'')+'" placeholder="NAS 地址，如 <NAS_IP>" title="地址" style="flex:1.4;min-width:0">'
 
         +'<input id="ct_'+k+'_port" value="'+(x.port?esc(String(x.port)):'')+'" placeholder="端口" title="端口（0=不提供 Web）" style="flex:.7;min-width:0">'
 
@@ -43151,7 +43076,7 @@ async function loadBkList(){
 
       +fs.map(f=>'<tr><td><code>'+esc(f.name)+'</code></td><td>'+ (f.mb>=1? f.mb.toFixed(1)+' MB' : Math.round(f.mb*1024)+' KB') +'</td></tr>').join('')
 
-      +'</tbody></table></div><div class="hint">目录：{{MH_VOL1}}/docker/kfcgame/backups/（NAS 侧可直接下载）</div>';
+      +'</tbody></table></div><div class="hint">目录：/vol1/1000/docker/kfcgame/backups/（NAS 侧可直接下载）</div>';
 
   }catch(e){el.innerHTML='<div class="sub">备份列表读取失败</div>';}
 
@@ -54823,15 +54748,15 @@ async function renderKgMdc(){
 
    +'<div class="row" style="margin-top:10px;flex-wrap:wrap">'
 
-   +[['ov','📊 总览'],['new','➕ 创建任务'],['jobs','🗂 批次任务'],['tasks','📋 任务明细'],['drv','⚙️ 分批驱动'],['img','🖼 Emby 缺图补齐'],['gui','🖥 原生界面']].map(s=>
+   +[['ov','📊 总览'],['new','➕ 创建任务'],['jobs','🗂 批次任务'],['tasks','📋 任务明细'],['drv','⚙️ 分批驱动'],['img','🖼 Emby 缺图补齐'],['guard','🛡 兜底检测'],['gui','🖥 原生界面']].map(s=>
 
      '<button class="btn '+(KG.mdcSub===s[0]?'acc':'')+'" onclick="KG.mdcSub=\''+s[0]+'\';renderKgMdc()">'+s[1]+'</button>').join('')
 
-   +'<span class="sp"></span><a class="btn sm" href="http://{{MH_NAS_IP}}:9208" target="_blank">打开 MDC 原生 UI ↗</a>'
+   +'<span class="sp"></span><a class="btn sm" href="http://<NAS_IP>:9208" target="_blank">打开 MDC 原生 UI ↗</a>'
 
    +'</div></div><div id="kgb"><div class="empty"><span class="spin"></span> 加载中…</div></div>';
 
-  const f={ov:kgOv,new:kgNew,jobs:kgJobs,tasks:kgTasks,drv:kgDrv,img:kgImg,gui:kgGui}[KG.mdcSub];
+  const f={ov:kgOv,new:kgNew,jobs:kgJobs,tasks:kgTasks,drv:kgDrv,img:kgImg,guard:kgGuard,gui:kgGui}[KG.mdcSub];
 
   try{await f();}catch(e){kgOut('<div class="card">加载失败：'+esc(e)+'</div>');}
 
@@ -55329,6 +55254,99 @@ function kgGui(){
 
 /* ── Emby 缺图体检补齐 ── */
 
+
+// ══════════════════════════════════════════════════════════════════
+// ★ MDC 兜底检测 / 批量修复（磁盘直扫：无图/无NFO/标题污染/无演员）
+// ══════════════════════════════════════════════════════════════════
+if(!KG.guard)KG.guard={res:null,sel:new Set(),scope:'all',limit:4000,busy:false,mode:'auto'};
+
+async function kgGuardScan(){
+  KG.guard.busy=true;KG.guard.sel=new Set();kgGuard();
+  try{
+    const d=await apiGet('/api/kg/mdc/guard/scan?scope='+encodeURIComponent(KG.guard.scope)
+      +'&limit='+KG.guard.limit,60000);
+    KG.guard.res=d;KG.guard.busy=false;kgGuard();
+    toast('扫描完成：发现 '+(d.items||[]).length+' 个问题条目','ok');
+  }catch(e){KG.guard.busy=false;kgGuard();toast(''+e,'err');}
+}
+
+function kgGuardSel(key,on){if(on)KG.guard.sel.add(key);else KG.guard.sel.delete(key);kgGuard();}
+function kgGuardSelAll(on){
+  KG.guard.sel=new Set();
+  if(on&&KG.guard.res){
+    (KG.guard.res.items||[]).forEach((it,i)=>KG.guard.sel.add(String(i)));
+  }
+  kgGuard();
+}
+
+async function kgGuardFix(dry){
+  const idx=[...KG.guard.sel].map(Number).filter(n=>Number.isInteger(n));
+  if(!idx.length){toast('请先勾选要修复的条目','err');return;}
+  const items=idx.map(i=>(KG.guard.res.items||[])[i]).filter(Boolean);
+  KG.guard.busy=true;kgGuard();
+  try{
+    const d=await apiPost('/api/kg/mdc/guard/fix',{items:items,mode:KG.guard.mode,dry:!!dry});
+    toast(d.msg||'修复提交完成',d.ok?'ok':'err');
+    if(!dry){KG.guard.sel=new Set();setTimeout(()=>kgGuardScan(),1500);}
+    else{KG.guard.busy=false;kgGuard();}
+  }catch(e){KG.guard.busy=false;kgGuard();toast(''+e,'err');}
+}
+
+async function kgGuard(){
+  const G=KG.guard;
+  let h='<div class="card"><h3>🛡 MDC 兜底检测 <span class="tag">磁盘直扫 · 勾选批量修复</span></h3>'
+   +'<div class="hint">直接扫已刮削目录，检出 <b>无海报 / 无NFO / 标题污染(CoT、模板字面量) / 无演员</b> 四类问题，'
+   +'勾选后自动补图、Emby 重读或写入补刮单。不依赖 Emby 异步 ImageTags，判定更准。</div>'
+   +'<div class="row" style="flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center">'
+   +'<select onchange="KG.guard.scope=this.value">'
+   +[['all','全部问题'],['noimg','仅无图'],['nonfo','仅无NFO'],['badtitle','仅标题污染'],['noactor','仅无演员']].map(o=>
+     '<option value="'+o[0]+'"'+(G.scope===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
+   +'<select onchange="KG.guard.limit=+this.value" title="扫描上限">'
+   +[[2000,'2000 条'],[4000,'4000 条'],[8000,'8000 条'],[20000,'全量']].map(o=>
+     '<option value="'+o[0]+'"'+(G.limit===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
+   +'<select onchange="KG.guard.mode=this.value" title="修复方式">'
+   +[['auto','自动（推荐）'],['img','仅补图'],['refresh','仅 Emby 重读'],['rescrape','仅写补刮单']].map(o=>
+     '<option value="'+o[0]+'"'+(G.mode===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
+   +'<button class="btn acc" '+(G.busy?'disabled':'')+' onclick="kgGuardScan()">🔍 开始检测</button>'
+   +'<button class="btn sm" onclick="kgGuardSelAll(1)">✅ 全选</button>'
+   +'<button class="btn sm" onclick="kgGuardSelAll(0)">清空</button>'
+   +'<button class="btn" '+(G.busy?'disabled':'')+' onclick="kgGuardFix(false)">🛠 批量修复('+G.sel.size+')</button>'
+   +'<button class="btn sm" '+(G.busy?'disabled':'')+' onclick="kgGuardFix(true)">试运行</button>'
+   +'</div>';
+
+  const R=G.res;
+  if(!R){h+='<div class="empty">尚未检测。点击「开始检测」扫描磁盘。</div>';}
+  else{
+    const st=R.stats||{};
+    h+='<div class="row" style="flex-wrap:wrap;gap:16px;margin:6px 0">'
+     +'<div><div style="font-size:20px;font-weight:700">'+st.scanned+'</div><div class="mini">已扫 strm</div></div>'
+     +'<div><div style="font-size:20px;font-weight:700;color:var(--bad)">'+(st.noimg||0)+'</div><div class="mini">无海报</div></div>'
+     +'<div><div style="font-size:20px;font-weight:700;color:var(--warn)">'+(st.nonfo||0)+'</div><div class="mini">无NFO</div></div>'
+     +'<div><div style="font-size:20px;font-weight:700;color:var(--bad)">'+(st.badtitle||0)+'</div><div class="mini">标题污染</div></div>'
+     +'<div><div style="font-size:20px;font-weight:700;color:var(--warn)">'+(st.noactor||0)+'</div><div class="mini">无演员</div></div>'
+     +'</div>';
+    const items=R.items||[];
+    if(!items.length){h+='<div class="empty">未检出问题条目 👍</div>';}
+    else{
+      h+='<table><thead><tr><th style="width:36px"></th><th>条目</th><th>分类</th><th>问题</th><th>图/NFO</th></tr></thead><tbody>';
+      items.forEach((it,i)=>{
+        const key=String(i);
+        h+='<tr><td><input type="checkbox" '+(G.sel.has(key)?'checked':'')
+         +' onchange="kgGuardSel(\''+key+'\',this.checked)"></td>'
+         +'<td class="mini" style="max-width:340px;overflow:hidden;text-overflow:ellipsis" title="'+esc(it.path||'')+'">'+esc(it.name||'')+'</td>'
+         +'<td class="mini">'+esc(it.cat||'')+'</td>'
+         +'<td class="mini">'+(it.problems||[]).map(p=>'<span class="tag" style="margin-right:3px">'+esc(p)+'</span>').join('')+'</td>'
+         +'<td class="mini">'+(it.n_jpg||0)+'图 '+(it.nfo?'·NFO':'·无NFO')+'</td></tr>';
+      });
+      h+='</tbody></table><div class="hint">共 '+items.length+' 条（上限 '+G.limit+'）。「自动」模式：无图→补图、有本地图→Emby 重读、标题污染/无演员→写补刮单。</div>';
+    }
+    if(R.err)h+='<div class="hint" style="color:var(--bad)">'+esc(R.err)+'</div>';
+  }
+  if(G.busy)h+='<div class="card"><div class="empty"><span class="spin"></span> 检测/修复进行中…</div></div>';
+  h+='</div>';
+  kgOut(h);
+}
+
 async function kgImg(){
 
   const I=KG.img;
@@ -55563,7 +55581,7 @@ async function renderKgAvdb(){
 
    +'<span class="tag" style="color:'+(ok?'var(--ok)':'var(--bad)')+';font-weight:700">'+(ok?'● 在线':'● 离线/异常 ')+''+(ok?'':'('+esc(st)+')')+'</span>'
 
-   +'<a class="btn acc" href="http://{{MH_NAS_IP}}:8000" target="_blank">打开 AVDB ↗</a>'
+   +'<a class="btn acc" href="http://<NAS_IP>:8000" target="_blank">打开 AVDB ↗</a>'
 
    +'<button class="btn" onclick="kgSvcAct(\'avdb\',\'restart\')">🔁 重启</button>'
 
@@ -56075,12 +56093,10 @@ function richSessCard(s){
     +'<span class="t">'+svFmt(s.dur_sec)+'</span></div>';
   var barMeta='<div class="sv-meta"><span id="sv-'+sid+'-pct">'+pct+'% 已播</span><span id="sv-'+sid+'-left">剩余 '+svRem(s.left_sec)+'</span></div>';
   var sidAttr=JSON.stringify(sid);
-  // ★ v4.3.0 P2：片名优先 MT 整理后的完整文件名（用户「片名用 MT 那种命名」）
-  var dispTitle=s.mt_full_name||s.item_name||'—';
   return '<div class="sv-card" id="svcard-'+sid+'">'
     +cover
     +'<div class="sv-body">'
-      +'<div class="sv-title" title="'+esc(s.path||dispTitle)+'">'+esc(dispTitle)+'</div>'
+      +'<div class="sv-title">'+esc(s.item_name||'—')+'</div>'
       +'<div class="sv-badges">'+stateBadge+srvBadge+epBadge+devPill+'</div>'
       +(s.type?'<div class="sv-type">'+esc(s.type)+'</div>':'')
       +bar+barMeta+grid
@@ -56100,33 +56116,17 @@ function v3SessInstHtml(d){
     :Object.keys(byServer).map(function(k){return {key:k,name:k==='emby'?'KFC':k==='emby_adult'?'KFC2':k,
       playing:(byServer[k]||{}).playing||0, n:(byServer[k]||{}).n||0, online:true};});
   if(!inst.length) return '<div class="sub">当前无播放会话（真实数据）</div>';
-  // ★ v4.3.0 P2：动态实例数（用户绑定几台就出几张卡，不写死双实例）
-  var _pal=['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
-  var cards=inst.map(function(x,i){
+  return inst.map(function(x){
     var dot=x.online?(x.n?'#22c55e':'#64748b'):'#ef4444';
     var txt=x.online?(x.n?x.n+' 位用户正在观看':'在线 · 暂无观看'):'实例离线';
-    var acc=_pal[i%_pal.length];
-    // 单实例库的精确统计（电影/剧集/集数/用户），来自 /api/emby/servers
-    var sv0=srv[i]||{};
-    var mf=(sv0.movie!=null?sv0.movie:null), sf=(sv0.series!=null?sv0.series:null);
-    var ef=(sv0.episode!=null?sv0.episode:null), uf=(sv0.user_n!=null?sv0.user_n:null);
-    var stat4='';
-    if(mf!=null||sf!=null||ef!=null||uf!=null){
-      stat4='<div class="sv-grid" style="margin-top:8px;grid-template-columns:repeat(4,1fr)">'
-        +[['用户',uf],['电影',mf],['剧集',sf],['集数',ef]].map(function(p){
-            return '<div class="sv-cell"><div class="v">'+esc(String(p[1]!=null?p[1]:'—'))+'</div><div class="s">'+p[0]+'</div></div>';
-          }).join('')+'</div>';
-    }
-    return '<div class="sv-inst'+(x.online?'':' off')+'" style="border-left:3px solid '+acc+'">'
+    return '<div class="sv-inst'+(x.online?'':' off')+'">'
       +'<span class="sv-dot" style="background:'+dot+';box-shadow:0 0 8px '+dot+'"></span>'
       +'<div class="sv-inst-name">'+esc(String(x.name))+'</div>'
       +'<div class="sv-inst-sub">'+(x.online?'<span style="color:'+(x.n?'#22c55e':'#8194ad')+'">'+txt+'</span>':'<span style="color:#ef4444">'+txt+'</span>')+'</div>'
       +'<div class="sv-inst-stat"><div class="n">'+x.n+'</div><div class="l">会话</div></div>'
       +'<div class="sv-inst-stat"><div class="n" style="color:#22c55e">'+x.playing+'</div><div class="l">播放中</div></div>'
-      +stat4
       +'</div>';
-  });
-  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">'+cards.join('')+'</div>';
+  }).join('');
 }
 
 function v3SessListHtml(d){
@@ -56140,7 +56140,7 @@ function v3SessListHtml(d){
 function v3Sessions(d){
   var sess=d.sess||{};
   window.__ovSessLastD=d;
-  return '<div class="v3-panel"><h3>👁 实时播放 · 按实例 <span class="sub" style="font-weight:400">按绑定实例自动派生 · 每秒刷新 · MT 完整文件名</span></h3>'
+  return '<div class="v3-panel"><h3>👁 实时播放 · 按实例 <span class="sub" style="font-weight:400">双实例独立 · 每秒自动刷新</span></h3>'
     +'<div id="v3_sessions_inst">'+v3SessInstHtml(d)+'</div>'
     +'<div id="v3_sessions_list">'+v3SessListHtml(d)+'</div>'
     +(sess.err?'<div class="sub" style="color:var(--v3-warn);font-size:10px;margin-top:6px">接口提示：'+esc(String(sess.err)).slice(0,80)+'</div>':'')
@@ -56194,28 +56194,6 @@ function v3SessEnsureCss(){
     +'.sv-inst-stat .n{font-size:18px;font-weight:800;color:var(--txt);font-variant-numeric:tabular-nums}'
     +'.sv-inst-stat .l{font-size:9px;color:var(--sub)}'
     +'.sv-empty{padding:14px;text-align:center;color:var(--sub);font-size:12px}';
-  // ★ v4.3.0 P2：液态玻璃质感覆盖（保留结构，只升级材质）
-  st.textContent += ''
-    +'.sv-card{background:linear-gradient(150deg,rgba(30,38,62,.62),rgba(48,36,72,.55)) !important;'
-    +'backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);'
-    +'border:1px solid rgba(255,255,255,.16) !important;'
-    +'box-shadow:0 14px 44px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.25) !important;'
-    +'position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}'
-    +'.sv-card::before{content:" ";position:absolute;inset:0;pointer-events:none;z-index:0;'
-    +'background:linear-gradient(125deg,rgba(255,255,255,.14),transparent 28%,transparent 72%,rgba(255,255,255,.05))}'
-    +'.sv-card>*{position:relative;z-index:1}'
-    +'.sv-card:hover{transform:translateY(-2px);box-shadow:0 20px 52px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28) !important}'
-    +'.sv-inst{background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.03)) !important;'
-    +'backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);'
-    +'border:1px solid rgba(255,255,255,.15) !important;'
-    +'box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:transform .18s ease}'
-    +'.sv-inst:hover{transform:translateY(-1px)}'
-    +'.sv-title{color:#f4f7fc !important}'
-    +'@media(max-width:760px){'
-    +'.sv-card{padding:10px !important;gap:9px !important;margin:8px 0 !important}'
-    +'.sv-poster{width:88px !important;height:130px !important}'
-    +'.sv-grid{grid-template-columns:repeat(2,1fr) !important}'
-    +'.sv-detail{font-size:10px !important}}';
   document.head.appendChild(st);
 }
 function v3SessStartTick(){
@@ -56672,9 +56650,9 @@ async function v2MountOverview(){
 function v2RenderThemeCenter(){
   const cur=v2ThemeGet();
   return `<div class="card"><h2>🎨 外观与主题</h2>
-    <div class="sub" style="margin:6px 0 14px">5 套完整设计系统 · 实时切换 · 自动保存 · 不改任何业务逻辑</div>
+    <div class="sub" style="margin:6px 0 14px">18 套完整设计系统 · 主题与特效已分离 · 实时切换 · 自动保存</div>
     <div class="v2-theme-grid">
-      ${V2_THEMES.map(t=>`<div class="v2-theme-card ${cur===t.id?'on':''}" data-id="${t.id}" onclick="v2ThemeSet('${t.id}');v2RenderThemeCenter()">
+      ${(window.UNIFIED_THEMES||V2_THEMES).map(t=>`<div class="v2-theme-card ${cur===t.id?'on':''}" data-id="${t.id}" onclick="v2ThemeSet('${t.id}');v2RenderThemeCenter()">
         <div class="v2-theme-swatch" style="background:${t.swatch}"></div>
         <b style="font-size:13px">${t.name}</b>${cur===t.id?'<span class="tag ok" style="float:right">当前</span>':''}
         <div class="sub" style="font-size:10.5px;margin-top:4px;min-height:30px">${t.desc}</div></div>`).join('')}
@@ -56689,7 +56667,6 @@ function v2RenderThemeCenter(){
         <input type="checkbox" id="v2_trans" onchange="v2SetPref('v3_transparent',this.checked?'0':'1')"></label>
       <button class="btn" onclick="v2ResetTheme()">↺ 恢复默认（Liquid Glass）</button>
     </div>
-    ${typeof fxPanelHTML==='function'?fxPanelHTML():''}
   </div>`;
 }
 function v2SetPref(k,v){try{localStorage.setItem(k,v);}catch(e){}v2ThemeSet(v2ThemeGet(),false);}
@@ -56890,102 +56867,6 @@ async function v3DCLoad(){
       return orig.apply(this,arguments);
     };
   }
-})();
-
-</script>
-<script>
-/* ═══════════════════════════════════════════════════════════════
-   v4.3.0 P1 · 特效引擎 JS（localStorage: mh_fx）
-   ═══════════════════════════════════════════════════════════════ */
-(function(){
-  const FX=[
-    {id:'sakura', n:'樱花飘落', ic:'🌸'},
-    {id:'rain',   n:'雨滴透镜', ic:'🌧️'},
-    {id:'aurora', n:'极光流动', ic:'✨'},
-    {id:'stars',  n:'星空闪烁', ic:'⭐'},
-    {id:'grid',   n:'科技网格', ic:'▦'},
-    {id:'scan',   n:'扫描线',   ic:'📺'},
-    {id:'wave',   n:'波浪',     ic:'🌊'},
-    {id:'meteor', n:'流星',     ic:'☄️'},
-    {id:'bubble', n:'气泡',     ic:'🫧'},
-    {id:'caustic',n:'焦散光',   ic:'💠'},
-    {id:'sheen',  n:'流光',     ic:'⚡'},
-    {id:'noise',  n:'胶片颗粒', ic:'🎞️'},
-    {id:'paper',  n:'纸纹',     ic:'📄'},
-    {id:'ink',    n:'水墨',     ic:'🖌️'},
-    {id:'sunset', n:'夕阳',     ic:'🌅'},
-    {id:'film',   n:'电影黑边', ic:'🎬'},
-  ];
-  window.FX_LIST=FX;
-  const DEF={on:['sakura','aurora'],strength:1,speed:1};
-  function fxGet(){
-    try{const j=JSON.parse(localStorage.getItem('mh_fx')||'null');
-      if(j&&Array.isArray(j.on))return{on:j.on,strength:j.strength||1,speed:j.speed||1};}
-    catch(e){}
-    return JSON.parse(JSON.stringify(DEF));
-  }
-  window.fxGet=fxGet;
-  function fxEnsureSakura(){
-    if(document.querySelector('.fx-sakura'))return;
-    const a=document.getElementById('aurora'); if(!a)return;
-    const d=document.createElement('div'); d.className='fx-sakura';
-    let h='';
-    for(let i=0;i<20;i++){
-      const l=(Math.random()*96).toFixed(1);
-      const del=(Math.random()*16).toFixed(1);
-      const dur=(9+Math.random()*8).toFixed(1);
-      const sz=(8+Math.random()*11).toFixed(0);
-      h+='<i style="--sl:'+l+'%;--sd:'+dur+'s;--fs:'+sz+'px;animation-delay:-'+del+'s"></i>';
-    }
-    d.innerHTML=h; a.appendChild(d);
-  }
-  function fxApply(cfg){
-    cfg=cfg||fxGet();
-    const on=(cfg.on||[]).filter(id=>FX.some(x=>x.id===id));
-    document.body.setAttribute('data-fx',on.join(' '));
-    document.body.style.setProperty('--fx-strength',String(cfg.strength||1));
-    document.body.style.setProperty('--fx-speed',String(cfg.speed||1));
-    if(on.indexOf('sakura')>=0)fxEnsureSakura();
-    try{localStorage.setItem('mh_fx',JSON.stringify({on:on,strength:cfg.strength||1,speed:cfg.speed||1}));}catch(e){}
-  }
-  window.fxApply=fxApply;
-  window.fxToggle=function(id){
-    const c=fxGet(), i=c.on.indexOf(id);
-    if(i>=0)c.on.splice(i,1); else c.on.push(id);
-    fxApply(c);
-    if(typeof v2RenderTheme==='function')v2RenderTheme();
-    if(typeof toast==='function')toast('特效已更新：'+id,'ok');
-  };
-  window.fxSetRange=function(k,v){
-    const c=fxGet(); c[k]=Number(v)/100; fxApply(c);
-    const el=document.getElementById('v43_'+k+'_val'); if(el)el.textContent=Math.round(Number(v))+'%';
-  };
-  window.fxReset=function(){fxApply(JSON.parse(JSON.stringify(DEF)));
-    if(typeof v2RenderTheme==='function')v2RenderTheme();
-    if(typeof toast==='function')toast('特效已恢复默认（樱花+极光）','ok');};
-
-  // 主题中心内渲染特效面板（供 v2RenderThemeCenter 调用）
-  window.fxPanelHTML=function(){
-    const c=fxGet();
-    return '<h3 style="margin:20px 0 10px">✨ 视觉特效（可多选叠加 · 与主题独立）</h3>'
-      +'<div class="sub" style="margin:-4px 0 10px">选中的特效会叠加在当前主题之上，手机端自动降密度。共 '+FX.length+' 种。</div>'
-      +'<div class="v43-fx-grid">'
-      +FX.map(x=>'<div class="v43-fx-chip '+(c.on.indexOf(x.id)>=0?'on':'')+'" onclick="fxToggle(\''+x.id+'\')">'
-        +'<span class="ic">'+x.ic+'</span>'+x.n
-        +(c.on.indexOf(x.id)>=0?'<span class="on-mark">✓</span>':'')+'</div>').join('')
-      +'</div>'
-      +'<div style="margin-top:14px;max-width:520px;display:grid;gap:12px">'
-      +'<label style="display:block"><b>特效强度 <span id="v43_strength_val">'+Math.round((c.strength||1)*100)+'%</span></b>'
-      +'<input class="v43-fx-range" type="range" min="20" max="150" value="'+Math.round((c.strength||1)*100)+'" oninput="fxSetRange(\'strength\',this.value)"></label>'
-      +'<label style="display:block"><b>动画速度 <span id="v43_speed_val">'+Math.round((c.speed||1)*100)+'%</span></b>'
-      +'<input class="v43-fx-range" type="range" min="40" max="200" value="'+Math.round((c.speed||1)*100)+'" oninput="fxSetRange(\'speed\',this.value)"></label>'
-      +'<button class="btn" onclick="fxReset()">↺ 恢复默认特效（樱花 + 极光）</button>'
-      +'</div>';
-  };
-
-  // 启动即应用（DOMContentLoaded 或立即）
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>fxApply());
-  else fxApply();
 })();
 </script>
 
@@ -57330,75 +57211,6 @@ async function v3DCLoad(){
 </script>
 
 <script>
-/* ═══════════════════════════════════════════════════════════════
-   v5.0.0 全局 N 实例注册表面板
-   ═══════════════════════════════════════════════════════════════ */
-(function(){
-  var REG=null;
-  window.vwRegGet=function(){return REG||[];};
-  function fetchReg(){
-    return apiGet('/api/emby/instances',0).then(function(d){
-      REG=(d&&d.instances)||[];
-      renderList();
-      return REG;
-    }).catch(function(){REG=[];return REG;});
-  }
-  window.vwServerRefresh=fetchReg;
-  function renderList(){
-    var box=document.getElementById('vwServersList');if(!box)return;
-    if(!REG.length){box.innerHTML='<span class="sub">读取失败</span>';return;}
-    var pal=['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#60a5fa'];
-    box.innerHTML='<div style="display:grid;gap:8px">'+REG.map(function(x,i){
-      var built=(x.key==='emby'||x.key==='emby_adult');
-      return '<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-left:3px solid '+pal[i%pal.length]+';border-radius:10px">'
-        +'<b>'+esc(x.name||x.key)+'</b>'
-        +'<span class="sub">'+(x.addr?esc(x.addr)+':'+esc(x.port):'默认地址')+'</span>'
-        +'<span class="tag '+(x.has_key?'ok':'')+'">'+(x.has_key?'已配置 Key':'未配置 Key')+'</span>'
-        +(built?'<span class="tag">内置</span>':'<button class="btn sm" onclick="vwServerDel(\''+esc(x.key)+'\')">删除</button>')
-        +'</div>';
-    }).join('')+'</div>';
-  }
-  window.vwServerAdd=function(){
-    var name=document.getElementById('vws_name').value.trim();
-    var addr=document.getElementById('vws_addr').value.trim();
-    var port=document.getElementById('vws_port').value.trim();
-    var key=document.getElementById('vws_key').value.trim();
-    var msg=document.getElementById('vws_msg');
-    if(!name||!addr||!port||!key){msg.textContent='四项必填';return;}
-    msg.textContent='测试中…';
-    apiPost('/api/emby/instances/test',{key:'tmp',addr:addr,port:port,api_key:key}).then(function(t){
-      if(!t||!t.ok){msg.textContent='测试失败：'+(t&&t.msg||'未知');return;}
-      var k='emby_'+Date.now().toString(36);
-      var items=(REG||[]).filter(function(x){return x.key!=='emby'&&x.key!=='emby_adult';})
-        .map(function(x){return {key:x.key,name:x.name,short:x.short,addr:x.addr,port:x.port,cname:x.cname,enabled:x.enabled};});
-      items.push({key:k,name:name,short:'s'+(items.length+3),addr:addr,port:port,
-                  cname:'emby-'+k,enabled:true,api_key:key});
-      msg.textContent='保存中…';
-      apiPost('/api/emby/instances/save',{instances:items}).then(function(r){
-        if(!r||!r.ok){msg.textContent='保存失败';return;}
-        document.getElementById('vws_name').value='';document.getElementById('vws_key').value='';
-        document.getElementById('vwServerForm').style.display='none';
-        fetchReg();
-        if(typeof toast==='function')toast('已添加 '+name+'，所有板块自动派生','ok');
-        if(typeof renderCurrent==='function')renderCurrent();
-      });
-    });
-  };
-  window.vwServerDel=function(key){
-    var items=(REG||[]).filter(function(x){return x.key!=='emby'&&x.key!=='emby_adult'&&x.key!==key;})
-      .map(function(x){return {key:x.key,name:x.name,short:x.short,addr:x.addr,port:x.port,cname:x.cname,enabled:x.enabled};});
-    apiPost('/api/emby/instances/save',{instances:items}).then(function(){fetchReg();});
-  };
-  // 设置页渲染后挂载：轮询等卡片出现
-  var tries=0;
-  var timer=setInterval(function(){
-    if(document.getElementById('vwServersCard')){fetchReg();clearInterval(timer);}
-    if(++tries>60)clearInterval(timer);
-  },500);
-})();
-</script>
-
-<script>
 /* ═══════════════════════════════════════════════════════ V5.1.0 实时观看仪表盘 ═══ */
 (function(){
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
@@ -57535,7 +57347,7 @@ async function v3DCLoad(){
       // ★ 参考图：精确数字汇总行 + 进入按钮
       +'<div class="ld-detail">电影 '+movie+' · 剧集 '+series+' · 集数 '+ep+' · 用户 '+users+'</div>'
       +'<a class="ld-enter" '+(x.emby_web?('href="'+esc(x.emby_web)+'" target="_blank"'):'')
-      +' onclick="if(!this.getAttribute("href"))return false">进入 '+esc(x.name||x.server||'Emby')+' →</a>'
+      +' onclick="if(!this.getAttribute(\"href\"))return false">进入 '+esc(x.name||x.server||'Emby')+' →</a>'
       // ★ 参考图：容器内存条 + 百分比 + 容量 + CPU
       +(mem?('<div class="ld-mem"><span>容器内存</span><span class="track"><i style="width:'+Math.min(100,memPct||0)+'%"></i></span>'
         +'<b>'+memPct+'% · '+memMB+' MB</b><span>CPU '+cpuPct+'%</span></div>'):'')
@@ -57653,6 +57465,7 @@ async function v3DCLoad(){
     cfg=cfg||fxGet();
     const on=(cfg.on||[]).filter(id=>FX.some(x=>x.id===id));
     document.body.setAttribute('data-fx',on.join(' '));
+    try{ if(window.V57FX)window.V57FX.set(on); }catch(e){}
     document.body.style.setProperty('--fx-strength',String(cfg.strength||1));
     document.body.style.setProperty('--fx-speed',String(cfg.speed||1));
     if(on.indexOf('sakura')>=0)fxEnsureSakura();
@@ -57663,12 +57476,32 @@ async function v3DCLoad(){
     const c=fxGet(), i=c.on.indexOf(id);
     if(i>=0)c.on.splice(i,1); else c.on.push(id);
     fxApply(c);
+    if(i<0&&id==='fireworks'&&window.V57FX){try{window.V57FX.burst();}catch(e){}}
     if(typeof v2RenderTheme==='function')v2RenderTheme();
     if(typeof toast==='function')toast('特效已更新：'+id,'ok');
   };
   window.fxSetRange=function(k,v){
     const c=fxGet(); c[k]=Number(v)/100; fxApply(c);
     const el=document.getElementById('v43_'+k+'_val'); if(el)el.textContent=Math.round(Number(v))+'%';
+  };
+  // ★ v5.7：独立特效中心（与主题中心分离）
+  window.v2RenderFxCenter=function(){
+    var c=fxGet();
+    return '<div class="card"><h2>✨ 特效中心</h2>'
+      +'<div class="sub" style="margin:6px 0 14px">'+FX.length+' 种专业粒子特效 · 可多选叠加 · 与主题完全独立 · Canvas 实时渲染</div>'
+      +'<div class="v43-fx-grid">'
+      +FX.map(function(x){var on=c.on.indexOf(x.id)>=0;
+        return '<div class="v43-fx-chip '+(on?'on':'')+'" onclick="fxToggle(\''+x.id+'\');v2RenderFxCenter()">'
+          +'<span class="ic">'+x.ic+'</span>'+x.n+(on?'<span class="on-mark">✓</span>':'')+'</div>';}).join('')
+      +'</div>'
+      +'<div style="margin-top:14px;max-width:520px;display:grid;gap:12px">'
+      +'<label style="display:block"><b>特效强度 <span id="v43_strength_val">'+Math.round((c.strength||1)*100)+'%</span></b>'
+      +'<input class="v43-fx-range" type="range" min="20" max="150" value="'+Math.round((c.strength||1)*100)+'" oninput="fxSetRange(\'strength\',this.value)"></label>'
+      +'<label style="display:block"><b>动画速度 <span id="v43_speed_val">'+Math.round((c.speed||1)*100)+'%</span></b>'
+      +'<input class="v43-fx-range" type="range" min="40" max="200" value="'+Math.round((c.speed||1)*100)+'" oninput="fxSetRange(\'speed\',this.value)"></label>'
+      +'<button class="btn" onclick="fxReset()">↺ 恢复默认特效</button>'
+      +'<button class="btn acc" onclick="window.V57FX&&window.V57FX.burst()">🎆 立即演示烟花</button>'
+      +'</div></div>';
   };
   window.fxReset=function(){fxApply(JSON.parse(JSON.stringify(DEF)));
     if(typeof v2RenderTheme==='function')v2RenderTheme();
@@ -57727,6 +57560,228 @@ async function v3DCLoad(){
   setTimeout(function(){clearInterval(t);},30000);
   window.addEventListener('unified-theme-change',renderFxGrid);
 })();
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   v5.7.0 Canvas 粒子特效引擎 — 专业级实现
+   单 Canvas 合批渲染 · 粒子物理 · 风场 · 景深 · 拖尾 · 事件特效
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+  var canvas=null,ctx=null,particles=[],raf=null,lastT=0,enabled={};
+  var W=0,H=0,DPR=1;
+
+  // ── 工具 ──
+  function rand(a,b){return a+Math.random()*(b-a);}
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+  // ── Canvas 初始化 ──
+  function init(){
+    if(canvas)return;
+    canvas=document.createElement('canvas');
+    canvas.id='v57FxCanvas';
+    canvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9998;';
+    document.body.appendChild(canvas);
+    ctx=canvas.getContext('2d',{alpha:true});
+    resize();
+    window.addEventListener('resize',resize,{passive:true});
+    lastT=performance.now();
+    raf=requestAnimationFrame(loop);
+  }
+  function resize(){
+    DPR=Math.min(window.devicePixelRatio||1,2);
+    W=window.innerWidth;H=window.innerHeight;
+    canvas.width=W*DPR;canvas.height=H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+
+  // ── 粒子工厂 ──
+  function sakura(x,y,depth){
+    depth=depth==null?rand(.4,1):depth;   // 景深 0.4~1
+    return {kind:'sakura',x:x!=null?x:rand(-40,W+40),y:y!=null?y:rand(-H*.2,-10),
+      z:depth, size:rand(7,15)*depth, vy:rand(18,42)*depth, vx:rand(-8,8),
+      rot:rand(0,Math.PI*2), vr:rand(-1.2,1.2), phase:rand(0,Math.PI*2),
+      sway:rand(18,46), swaySpd:rand(.6,1.4), alpha:rand(.55,.95),
+      hue:rand(340,355)};
+  }
+  function fireworkParticle(x,y,hue,angle,speed){
+    return {kind:'spark',x:x,y:y,z:1,
+      vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+      life:1, decay:rand(.008,.018), hue:hue, size:rand(1.5,3.2),
+      trail:[]};
+  }
+  function ember(x,y){
+    return {kind:'ember',x:x!=null?x:rand(0,W),y:y!=null?y:rand(0,H),z:rand(.5,1),
+      vx:rand(-12,12),vy:rand(-8,12),phase:rand(0,6.28),alpha:rand(.4,.9),size:rand(1,2.6)};
+  }
+  function snow(x,y){
+    return {kind:'snow',x:x!=null?x:rand(0,W),y:y!=null?y:rand(-20,-2),
+      z:rand(.3,1),size:rand(1.5,4),vy:rand(12,38),vx:rand(-5,5),phase:rand(0,6.28),sway:rand(10,30)};
+  }
+  function leaf(x,y){
+    return {kind:'leaf',x:x!=null?x:rand(-40,W+40),y:y!=null?y:rand(-H*.2,-10),
+      z:rand(.5,1),size:rand(8,16),vy:rand(14,30),vx:rand(-6,6),rot:rand(0,6.28),vr:rand(-.8,.8),phase:rand(0,6.28),sway:rand(20,50)};
+  }
+  function bubble(x,y){
+    return {kind:'bubble',x:x!=null?x:rand(0,W),y:y!=null?y:H+20,
+      z:rand(.4,1),size:rand(4,16),vy:rand(-30,-70),vx:rand(-8,8),phase:rand(0,6.28),alpha:rand(.2,.5)};
+  }
+
+  // ── 绘制花瓣（贝塞尔花瓣形） ──
+  function drawPetal(x,y,size,rot,hue,alpha){
+    ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.moveTo(0,-size);
+    ctx.bezierCurveTo(size*.8,-size*.5,size*.9,size*.5,0,size);
+    ctx.bezierCurveTo(-size*.9,size*.5,-size*.8,-size*.5,0,-size);
+    var g=ctx.createLinearGradient(0,-size,0,size);
+    g.addColorStop(0,'hsla('+hue+',100%,92%,'+alpha+')');
+    g.addColorStop(.5,'hsla('+hue+',85%,78%,'+alpha+')');
+    g.addColorStop(1,'hsla('+(hue+8)+',75%,66%,'+alpha+')');
+    ctx.fillStyle=g;ctx.fill();
+    ctx.strokeStyle='hsla('+hue+',60%,70%,'+(alpha*.5)+')';ctx.lineWidth=.5;ctx.stroke();
+    ctx.restore();
+  }
+  function drawSpark(p){
+    if(p.trail.length>1){
+      ctx.beginPath();ctx.moveTo(p.trail[0].x,p.trail[0].y);
+      for(var i=1;i<p.trail.length;i++)ctx.lineTo(p.trail[i].x,p.trail[i].y);
+      ctx.strokeStyle='hsla('+p.hue+',100%,70%,'+(p.life*.4)+')';ctx.lineWidth=p.size*.8;ctx.stroke();
+    }
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size*p.life,0,6.283);
+    ctx.fillStyle='hsla('+p.hue+',100%,'+(55+p.life*25)+'%,'+p.life+')';
+    ctx.shadowBlur=10;ctx.shadowColor='hsl('+p.hue+',100%,60%)';ctx.fill();ctx.shadowBlur=0;
+  }
+
+  // ── 风场（全局缓慢变化的风） ──
+  var wind={v:0,target:0,t:0};
+  function updateWind(dt,t){
+    wind.t+=dt*.0002;
+    wind.target=Math.sin(wind.t)*28+Math.sin(wind.t*2.3)*12;
+    wind.v+=(wind.target-wind.v)*.02;
+  }
+
+  // ── 特效配置 ──
+  var CFG={
+    sakura:{spawn:function(){return sakura();},count:46,max:70},
+    snow:{spawn:function(){return snow();},count:60,max:90},
+    leaf:{spawn:function(){return leaf();},count:24,max:36},
+    ember:{spawn:function(){return ember();},count:30,max:44},
+    bubble:{spawn:function(){return bubble();},count:22,max:32}
+  };
+
+  // ── 主循环 ──
+  function loop(now){
+    var dt=Math.min(now-lastT,50);lastT=now;
+    ctx.clearRect(0,0,W,H);
+    updateWind(dt,now);
+
+    // 生成持续型粒子
+    Object.keys(CFG).forEach(function(k){
+      if(!enabled[k])return;
+      var c=CFG[k],cur=particles.filter(function(p){return p.kind===k;}).length;
+      var need=Math.min(c.count-cur,3);
+      for(var i=0;i<need;i++)particles.push(c.spawn());
+    });
+
+    // 更新+绘制
+    for(var i=particles.length-1;i>=0;i--){
+      var p=particles[i];
+      if(p.kind==='sakura'){
+        p.phase+=p.swaySpd*dt*.001;
+        p.x+=(p.vx+wind.v*p.z+Math.sin(p.phase)*p.sway)*dt*.001;
+        p.y+=p.vy*dt*.001;
+        p.rot+=p.vr*dt*.001;
+        if(p.y>H+30||p.x>W+80||p.x<-80){particles.splice(i,1);continue;}
+        drawPetal(p.x,p.y,p.size,p.rot,p.hue,p.alpha);
+      } else if(p.kind==='snow'){
+        p.phase+=dt*.001;
+        p.x+=(p.vx+Math.sin(p.phase)*p.sway+wind.v*.3)*dt*.001;
+        p.y+=p.vy*p.z*dt*.001;
+        if(p.y>H+10){particles.splice(i,1);continue;}
+        ctx.beginPath();ctx.arc(p.x,p.y,p.size*p.z,0,6.283);
+        ctx.fillStyle='rgba(255,255,255,'+(.4+.4*p.z)+')';ctx.fill();
+      } else if(p.kind==='leaf'){
+        p.phase+=dt*.001;p.rot+=p.vr*dt*.001;
+        p.x+=(p.vx+wind.v*.6+Math.sin(p.phase)*p.sway)*dt*.001;
+        p.y+=p.vy*dt*.001;
+        if(p.y>H+30){particles.splice(i,1);continue;}
+        ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+        ctx.fillStyle='rgba(210,140,60,.7)';ctx.beginPath();
+        ctx.ellipse(0,0,p.size,p.size*.5,0,0,6.283);ctx.fill();ctx.restore();
+      } else if(p.kind==='ember'){
+        p.phase+=dt*.002;
+        p.x+=(p.vx+Math.sin(p.phase)*10)*dt*.001;
+        p.y+=p.vy*dt*.001;
+        if(p.y<-10||p.y>H+10){particles.splice(i,1);continue;}
+        ctx.beginPath();ctx.arc(p.x,p.y,p.size*p.z,0,6.283);
+        ctx.fillStyle='rgba(190,255,100,'+(p.alpha*(.6+.4*Math.sin(p.phase)))+')';
+        ctx.shadowBlur=8;ctx.shadowColor='#beff64';ctx.fill();ctx.shadowBlur=0;
+      } else if(p.kind==='bubble'){
+        p.phase+=dt*.0015;
+        p.x+=(p.vx+Math.sin(p.phase)*12)*dt*.001;p.y+=p.vy*dt*.001;
+        if(p.y<-20){particles.splice(i,1);continue;}
+        ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,6.283);
+        ctx.strokeStyle='rgba(150,220,255,'+p.alpha+')';ctx.lineWidth=1;ctx.stroke();
+        ctx.fillStyle='rgba(150,220,255,'+(p.alpha*.25)+')';ctx.fill();
+      } else if(p.kind==='spark'){
+        p.trail.push({x:p.x,y:p.y});if(p.trail.length>6)p.trail.shift();
+        p.vy+=110*dt*.001;         // 重力
+        p.vx*=.98;p.vy*=.98;        // 阻力
+        p.x+=p.vx*dt*.001;p.y+=p.vy*dt*.001;
+        p.life-=p.decay*dt*.06;
+        if(p.life<=0){particles.splice(i,1);continue;}
+        drawSpark(p);
+      }
+    }
+    raf=requestAnimationFrame(loop);
+  }
+
+  // ── 烟花爆炸（事件型） ──
+  function explode(x,y){
+    if(!ctx)return;
+    var hue=rand(0,360),n=rand(50,90);
+    for(var i=0;i<n;i++){
+      var a=(Math.PI*2*i/n)+rand(-.1,.1),sp=rand(60,210);
+      particles.push(fireworkParticle(x,y,hue+rand(-20,20),a,sp));
+    }
+    // 第二层芯
+    for(var j=0;j<24;j++){
+      var a2=rand(0,6.28),sp2=rand(20,80);
+      particles.push(fireworkParticle(x,y,hue+rand(40,80),a2,sp2));
+    }
+  }
+
+  // ── 对外 API ──
+  window.V57FX={
+    init:init,
+    set:function(list){
+      list=list||[];
+      enabled={};
+      list.forEach(function(x){enabled[x]=true;});
+      // 清理不再启用的持续粒子
+      particles=particles.filter(function(p){
+        return p.kind==='spark'||enabled[p.kind];
+      });
+      // 开关持续特效
+      var anyPersistent=Object.keys(CFG).some(function(k){return enabled[k];});
+      if(anyPersistent||list.indexOf('fireworks')>=0)init();
+    },
+    burst:function(){ explode(rand(W*.2,W*.8),rand(H*.15,H*.5)); },
+    getCanvas:function(){return canvas;}
+  };
+
+  // 点击涟漪/烟花事件（只在启用对应特效时）
+  document.addEventListener('click',function(e){
+    if(enabled.fireworks&&Math.random()<.5)explode(e.clientX,e.clientY);
+  },{passive:true});
+
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){
+    try{var j=JSON.parse(localStorage.getItem('mh_fx')||'{}');if(j.on)window.V57FX.set(j.on);}catch(e){}
+  });
+  else { try{var j=JSON.parse(localStorage.getItem('mh_fx')||'{}');if(j.on)window.V57FX.set(j.on);}catch(e){} }
+})();
+
 </script>
 </body>
 
