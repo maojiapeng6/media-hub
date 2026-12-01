@@ -13675,6 +13675,21 @@ html,body{max-width:100vw;overflow-x:hidden}
   .ld-inst-ft{font-size:8.5px}}
 .ld-st .l{font-size:9.5px;color:#9fb0c8;margin-top:3px}
 .ld-inst-ft{margin-top:9px;font-size:10px;color:#9fb0c8;line-height:1.6}
+.ld-detail{font-size:10px;color:#9fb0c8;margin-top:7px;line-height:1.65}
+.ld-detail b{color:#e2e8f0;font-weight:600}
+.ld-fullq{margin-top:7px;padding:6px 8px;border-radius:9px;background:rgba(0,0,0,.22);
+  border:1px solid rgba(255,255,255,.08);font-size:10px;color:#b9c6da;line-height:1.55;word-break:break-word}
+.ld-fullq b{color:#cbd5e1}
+.ld-enter{display:inline-block;margin-top:9px;padding:5px 12px;border-radius:99px;
+  background:color-mix(in srgb,var(--ld-c,#38bdf8) 18%,transparent);
+  border:1px solid color-mix(in srgb,var(--ld-c,#38bdf8) 45%,transparent);
+  color:var(--ld-c,#38bdf8);font-size:10.5px;font-weight:700;text-decoration:none;cursor:pointer;
+  transition:.18s ease}
+.ld-enter:hover{background:color-mix(in srgb,var(--ld-c,#38bdf8) 30%,transparent);transform:translateY(-1px)}
+.ld-mem{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:9.5px;color:#9fb0c8}
+.ld-mem .track{flex:1;height:5px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.ld-mem .track i{display:block;height:100%;background:linear-gradient(90deg,var(--ld-c,#38bdf8),rgba(34,197,94,.7))}
+.ld-mem b{color:#e2e8f0;font-variant-numeric:tabular-nums}
 .ld-wave{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:7px}
 .ld-wave i{display:block;height:100%;background:linear-gradient(90deg,var(--ld-c,#38bdf8),rgba(34,197,94,.8))}
 .ld-empty{padding:14px;text-align:center;color:#9fb0c8;font-size:12px}
@@ -56366,12 +56381,14 @@ function v2PluginsPanel(d){
 }
 
 async function v2RenderOverview(){
-  const [ov,sess,servers,health,jobs,notify,v3,reg]=await Promise.all([
+  const [ov,sess,servers,health,jobs,notify,v3,reg,host]=await Promise.all([
     apiGetT('/api/overview',8000),apiGetT('/api/emby/sessions',8000),
     apiGetT('/api/emby/servers',8000),apiGetT('/api/health',8000),
     apiGetT('/api/jobs',8000),apiGetT('/api/notify',8000),apiGetT('/api/v3/overview',8000),
-    apiGetT('/api/v3/services',8000)]);
-  const d={ov,sess,servers,health,jobs,notify,v3,reg:(reg&&reg.instances)||[]};
+    apiGetT('/api/v3/services',8000),apiGetT('/api/host/stats?force=1',10000)]);
+  // ★ v5.2.0：容器资源缓存供实例卡显示内存/CPU
+  try{ window.__v52Host=host||{}; }catch(e){}
+  const d={ov,sess,servers,health,jobs,notify,v3,reg:(reg&&reg.instances)||[],host:host||{}};
   return `<div class="v2-shell">
     ${v2Status(d)}${v2Kpi(d)}
     <!-- ★★ v5.1.0：实时观看仪表盘全宽置顶（左会话大卡 + 右实例数据卡，参考 V1.46 樱花玻璃版） -->
@@ -57166,9 +57183,10 @@ async function v3DCLoad(){
       +'<span class="ld-badge live">'+(s.paused?'⏸ 已暂停':'▶ 播放中')+'</span>'
       +'<span class="ld-badge">'+(s.transcode?'⚙ 转码':'⇄ 直连原画')+'</span>'
       +(s.ep?'<span class="ld-badge">'+esc(s.ep)+'</span>':'');
-    var cells=[[res||'—','分辨率'],[dr||'—','动态范围'],[codec||'—','编码'],[br||'—','码率'],
-               [audio||'—','音频'],[depth||'—','色深'],[s.size&&s.size!=='未知'?s.size:'—','文件大小'],
-               [s.client_ver||s.device||'—','播放器']];
+    // ★ v5.2.0：画质 2×3 网格严格对齐参考图（分辨率/动态范围/色深/编码/音频/码率）
+    var cells=[[res||'—','分辨率'],[dr||'—','动态范围'],
+               [depth||'—','色深'],[codec||'—','编码'],
+               [audio||'—','音频'],[br||'—','码率']];
     var grid='<div class="ld-qgrid">'+cells.map(function(c){
       return '<div class="ld-qcell"><div class="v" title="'+esc(c[0])+'">'+esc(c[0])+'</div><div class="l">'+c[1]+'</div></div>';
     }).join('')+'</div>';
@@ -57178,8 +57196,13 @@ async function v3DCLoad(){
     return '<div class="ld-session">'+poster+'<div style="min-width:0">'
       +'<div class="ld-title" title="'+esc(title)+'">'+esc(title)+'</div>'
       +'<div class="ld-meta">'+badges+'</div>'+bar+grid
-      +'<div class="ld-foot"><b>'+esc(s.user||'—')+'</b>'+(s.tg_username?' @'+esc(s.tg_username):'')
-      +'<span style="margin-left:auto">'+(s.left_sec!=null?('剩 '+fmt(s.left_sec)):'')+'</span></div>'
+      // ★ v5.2.0：参考图底部三行 —— 大小·设备 / 完整画质 / 播放器·IP
+      +'<div class="ld-detail">大小 <b>'+esc(s.size||'未知')+'</b> · 设备 <b>'+esc((s.device||'')+(s.client?(' '+s.client):'')||'—')+'</b></div>'
+      +'<div class="ld-fullq"><b>完整画质</b> '+esc(String(s.quality||'—'))+'</div>'
+      +'<div class="ld-foot">'
+      +'<b>'+esc(s.user||'—')+'</b>'+(s.tg_username?' @'+esc(s.tg_username):'')
+      +'<span style="margin-left:auto">'+esc(s.client_ver||'')+(s.client_ver?' · ':'')
+      +esc(s.ip||'—')+'</span></div>'
       +'</div></div>';
   }
   function ldInstCard(sv,i){
@@ -57189,19 +57212,36 @@ async function v3DCLoad(){
     var movie=n(x.movie),series=n(x.series),ep=n(x.episode),users=n(x.user_n),playing=n(x.playing);
     var total=(Number(x.movie)||0)+(Number(x.series)||0);
     var pct=total?Math.round((Number(x.movie)||0)*100/total):0;
+    // ★ v5.2.0：容器资源（从 /api/host/stats 取，按 cname 匹配）
+    var mem=null;
+    try{
+      var cs=(window.__v52Host&&window.__v52Host.containers)||[];
+      var cn=x.cname||'';
+      for(var q=0;q<cs.length;q++){if(cs[q].name===cn){mem=cs[q];break;}}
+    }catch(e){}
+    var memPct=mem?(Math.round(Number(mem.mem_pct||0)*10)/10):null;
+    var memMB=mem?Math.round(Number(mem.mem||0)/1048576):null;
+    var cpuPct=mem?(Math.round(Number(mem.cpu||0)*100)/100):null;
     return '<div class="ld-inst" style="--ld-c:'+c+'">'
       +'<div class="ld-inst-hd"><span class="ld-badge live">◆</span>'
       +'<span class="nm">'+esc(x.name||x.server||'Emby')+'</span>'
-      +'<span class="st">'+(Number(playing)>0?(playing+' 位用户正在观看'):'在线 · 暂无观看')+'</span></div>'
+      +'<span class="st">'+(Number(playing)>0?(playing+' 位用户正在观看'):'当前无人播放')+'</span></div>'
+      // ★ 参考图：版本 · 容器名 : 端口 · 集数
+      +'<div class="ld-inst-ft" style="margin-top:0">'+esc(x.version?('Emby '+x.version+' · '):'')
+      +'<span style="color:'+c+'">'+esc(x.cname||'')+'</span> : '+(x.port||'')+' · '+ep+' 集</div>'
       +'<div class="ld-stats">'
       +'<div class="ld-st"><div class="v">'+users+'</div><div class="l">用户</div></div>'
       +'<div class="ld-st"><div class="v">'+playing+'</div><div class="l">播放中</div></div>'
       +'<div class="ld-st"><div class="v">'+movie+'</div><div class="l">电影</div></div>'
       +'<div class="ld-st"><div class="v">'+series+'</div><div class="l">剧集</div></div>'
       +'</div>'
-      +'<div class="ld-inst-ft">电影 '+movie+' · 剧集 '+series+' · 集数 '+ep+' · 用户 '+users+'</div>'
-      +'<div class="ld-wave"><i style="width:'+pct+'%"></i></div>'
-      +'<div class="ld-inst-ft">'+esc(x.version?('Emby '+x.version+' · '):'')+'<span style="color:'+c+'">'+(x.cname||'')+'</span> : '+(x.port||'')+'</div>'
+      // ★ 参考图：精确数字汇总行 + 进入按钮
+      +'<div class="ld-detail">电影 '+movie+' · 剧集 '+series+' · 集数 '+ep+' · 用户 '+users+'</div>'
+      +'<a class="ld-enter" '+(x.emby_web?('href="'+esc(x.emby_web)+'" target="_blank"'):'')
+      +' onclick="if(!this.getAttribute("href"))return false">进入 '+esc(x.name||x.server||'Emby')+' →</a>'
+      // ★ 参考图：容器内存条 + 百分比 + 容量 + CPU
+      +(mem?('<div class="ld-mem"><span>容器内存</span><span class="track"><i style="width:'+Math.min(100,memPct||0)+'%"></i></span>'
+        +'<b>'+memPct+'% · '+memMB+' MB</b><span>CPU '+cpuPct+'%</span></div>'):'')
       +'</div>';
   }
   window.v3LiveDashboard=function(d){
