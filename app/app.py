@@ -34964,7 +34964,7 @@ def embyfix_v3_scan(which='emby', library='', tmdbid=''):
     db = _ef3_dbpath()
     # 1) 取剧集列表
     params = {'IncludeItemTypes': 'Series', 'Recursive': 'true',
-              'Fields': 'Name,Path,ProviderIds,Overview,ImageTags', 'Limit': '400'}
+              'Fields': 'Name,Path,ProviderIds,Overview,ImageTags', 'Limit': '20000'}
     if library:
         params['ParentId'] = library
     st, obj = _ef2_http(inst, '/Items', params=params, t=30)
@@ -35186,7 +35186,7 @@ def tmdb_monitor_set(cfg_in):
         st['enabled'] = bool(st.get('enabled'))
         st['interval'] = max(300, min(604800, int(st.get('interval') or 21600)))
         st['max_items'] = max(1, min(40, int(st.get('max_items') or 8)))
-        st['days'] = max(0, int(st.get('days') or 14))
+        st['days'] = max(0, int(st.get('days')) if st.get('days') is not None else 14)
     except Exception:
         pass
     _tmdb_monitor_save(st)
