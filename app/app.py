@@ -35269,6 +35269,22 @@ def embyfix_v3_auto_repair(which='emby', library='', max_items=8, days=14, dry_r
     # 1) 扫描缺口（复用现有 scan，只读）
     scan = embyfix_v3_scan(which=which, library=library)
     rows = scan.get('rows') or []
+    # ★ EF-001 止血：过滤无有效 TMDBID 的死项
+    _valid_rows = [r for r in rows if str(r.get('tmdbid') or '').strip().isdigit()]
+    _skipped_no_tmdbid = len(rows) - len(_valid_rows)
+    rows = _valid_rows
+    # ★ v5.8.3：失败冷却 24h，破「TMDB无数据剧」反复占位死循环
+    import json as _j, os as _o, time as _t
+    _cd_path = '/dockroot/media-hub/tmdb_repair_cooldown.json'
+    try:
+        _cd = _j.load(open(_cd_path, encoding='utf-8'))
+        if not isinstance(_cd, dict): _cd = {}
+    except Exception:
+        _cd = {}
+    _now = _t.time()
+    _before_cd = len(rows)
+    rows = [r for r in rows if (_now - float(_cd.get(str(r.get('id')), 0) or 0)) >= 86400]
+    _skipped_cooldown = _before_cd - len(rows)
     # 2) days 过滤：按剧 DateCreated（入库时间）筛近 N 天；无 DateCreated 则不过滤（保守保留）
     picked = []
     if days > 0:
@@ -35283,7 +35299,6 @@ def embyfix_v3_auto_repair(which='emby', library='', max_items=8, days=14, dry_r
             if created <= 0:
                 # 无入库时间：无法判定，保守跳过（避免误修老剧）
                 continue
-            import time as _t
             age_days = (_t.time() - created) / 86400.0
             if age_days <= days:
                 picked.append(r)
@@ -35291,6 +35306,18 @@ def embyfix_v3_auto_repair(which='emby', library='', max_items=8, days=14, dry_r
         picked = list(rows)
     total_broken = len(rows)
     total_picked = len(picked)
+    # ★ v5.8.3：按入库时间倒序（新剧优先），避免高ID新剧永远垫底
+    _db = _ef3_dbpath()
+    if _db and picked:
+        try:
+            _ids = [int(r['id']) for r in picked if str(r.get('id') or '').isdigit()]
+            _cr = {}
+            if _ids:
+                for _r in _ef3_sql(_db, "SELECT Id,DateCreated FROM MediaItems WHERE Id IN (%s);" % ','.join(map(str,_ids))):
+                    _cr[str(_r.get('Id'))] = float(_r.get('DateCreated') or 0)
+            picked.sort(key=lambda r: _cr.get(str(r.get('id')), 0), reverse=True)
+        except Exception:
+            pass
     # 3) 限量
     batch = picked[:max_items]
     skipped = max(0, total_picked - len(batch))
@@ -35311,11 +35338,24 @@ def embyfix_v3_auto_repair(which='emby', library='', max_items=8, days=14, dry_r
                             'steps': [{k: x.get(k) for k in ('label', 'ok', 'msg')}
                                       for x in (res.get('steps') or [])]})
     okcount = sum(1 for x in results if x.get('ok'))
+    # ★ v5.8.3：失败剧写入冷却（24h内不再挑中）
+    if not dry_run:
+        try:
+            for x in results:
+                if not x.get('ok'):
+                    _cd[str(x.get('id'))] = _now
+            _tmp = _cd_path + '.tmp'
+            _j.dump(_cd, open(_tmp, 'w', encoding='utf-8'), ensure_ascii=False)
+            _o.replace(_tmp, _cd_path)
+        except Exception:
+            pass
     secs = round(_ef2_time.time() - t0, 2)
     out = {'ok': True, 'which': which, 'library': library,
            'scanned': scan.get('total', 0), 'broken': total_broken,
            'picked': total_picked, 'processed': len(batch), 'succeeded': okcount,
-           'skipped_due_to_limit': skipped, 'days': days, 'max_items': max_items,
+           'skipped_due_to_limit': skipped, 'skipped_no_tmdbid': _skipped_no_tmdbid,
+           'skipped_cooldown': _skipped_cooldown,
+           'days': days, 'max_items': max_items,
            'dry_run': bool(dry_run), 'results': results, 'secs': secs}
     _ef2_log('tmdb_auto_repair', which, True,
              '自动补: 扫%d/缺%d/选%d/修%d/成%d/略%d · %ss' % (
