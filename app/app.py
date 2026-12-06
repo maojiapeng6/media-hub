@@ -7806,16 +7806,33 @@ def sub_pair_apply(vdir, plan, dry=True):
 
 # ── TMDB 预重命名 ──
 def _tmdb_get(url, t=15):
-    """走代理访问 TMDB（实测 NAS 直连 api.themoviedb.org 不通，必须走 {{MH_PROXY_HOST}}:7893）。"""
-    try:
-        op = urllib.request.build_opener(
-            urllib.request.ProxyHandler({'http': tmdb_proxy(), 'https': tmdb_proxy()}))
-        req = urllib.request.Request(url, headers={'Accept': 'application/json'})
-        with op.open(req, timeout=t) as r:
-            return json.load(r)
-    except Exception as e:
-        return {'__err': str(e)[:160],
-                '__proxy': tmdb_proxy() or '(空=直连)'}
+    """走代理访问 TMDB（实测 NAS 直连 api.themoviedb.org 不通，必须走 {{MH_PROXY_HOST}}:7893）。
+       ★ 2026-12-06 加固：代理偶发 SSL EOF/连接瞬断（实测 10 次 1 次失败），原单次失败即整部剧补缺全败。
+       改为 3 次重试 + 退避（0.6s/1.2s）；仅对连接/SSL/超时类异常重试，
+       HTTP 4xx 业务错误（如 401 key 错）不重试直接返回；返回结构不变，增 __tries 供观测。"""
+    import time as _t
+    _last = None
+    for _i in range(3):
+        try:
+            op = urllib.request.build_opener(
+                urllib.request.ProxyHandler({'http': tmdb_proxy(), 'https': tmdb_proxy()}))
+            req = urllib.request.Request(url, headers={'Accept': 'application/json'})
+            with op.open(req, timeout=t) as r:
+                return json.load(r)
+        except Exception as e:
+            _last = e
+            # HTTP 4xx 业务错误（401/404 等，除 429 限流）不重试，避免无谓等待
+            _code = getattr(e, 'code', None)
+            try:
+                if _code is not None and 400 <= int(_code) < 500 and int(_code) != 429:
+                    break
+            except Exception:
+                pass
+            if _i < 2:
+                _t.sleep(0.6 * (_i + 1))
+    return {'__err': str(_last)[:160] if _last is not None else 'unknown',
+            '__proxy': tmdb_proxy() or '(空=直连)',
+            '__tries': _i + 1}
 
 
 def tmdb_key():
