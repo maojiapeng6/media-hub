@@ -23499,6 +23499,8 @@ def q_put(key, val):
 #       不共享，跨盘不存在直接秒传，未命中即完整实传（夸克侧限速）。
 Q2F_OL = 'http://{{MH_NAS_IP}}:5244'          # 可用 cfg q2f_ol_base 覆盖
 Q2F_SRC = '/夸克'   # ★ V1.54：监控整个夸克网盘，rel 自带一级目录，投递保留原目录结构
+# ★ v5.8.4：排除非影视素材目录（目录级跳过，避免数万小文件塞爆转换队列）
+Q2F_EXCLUDE_DIRS = ('工作流大全', 'ComfyUI', 'FLUXgym', 'SDPPP插件')
 Q2F_DST = '/115/待整理/转换/夸克'
 Q2F_CD2 = '/CloudNAS/115open/待整理/转换/夸克'
 Q2F_TMP = '/dockroot/media-hub/q2f_tmp'
@@ -23602,13 +23604,18 @@ def q2f_state():
     return s
 
 
+_q2f_save_lock = threading.Lock()
+
+
 def q2f_save(s):
     try:
         os.makedirs(os.path.dirname(Q2F_STATE), exist_ok=True)
-        tmp = Q2F_STATE + '.tmp'
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(s, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, Q2F_STATE)
+        # ★ v5.8.4：唯一tmp名+锁，杜绝多线程并发 os.replace 同一 .tmp 失败
+        with _q2f_save_lock:
+            tmp = '%s.tmp.%d.%d' % (Q2F_STATE, os.getpid(), threading.get_ident())
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(s, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, Q2F_STATE)
     except Exception as e:
         logger.warning('[Q2F] save: %s', e)
 
@@ -23628,7 +23635,10 @@ def q2f_walk(rel=''):
     if items is None:
         return out, err
     for x in items:
-        r = (rel + '/' if rel else '') + x['name']
+        nm = x.get('name') or ''
+        if any(k in nm for k in Q2F_EXCLUDE_DIRS):
+            continue
+        r = (rel + '/' if rel else '') + nm
         if x.get('is_dir'):
             sub, _e = q2f_walk(r)
             out += sub
