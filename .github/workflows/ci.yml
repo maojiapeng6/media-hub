@@ -31,11 +31,30 @@ jobs:
             python -m py_compile "$f" || { echo "FAIL $f"; exit 1; }
           done
       - name: 冒烟启动面板（无配置应能起服务）
+        env:
+          PORT: "5678"
+          MT_CFG: /tmp/mh-ci/webcfg.json
+          MT_DB: /tmp/mh-ci/mediatidy.db
+          MT_LOGDIR: /tmp/mh-ci/logs
+          MT_MOUNT: /tmp/mh-ci/mount
         run: |
+          mkdir -p /tmp/mh-ci/logs /tmp/mh-ci/mount
           cd app
-          (timeout 8 python app.py >/tmp/mh.log 2>&1 &) ; sleep 4
-          curl -sf http://127.0.0.1:5678/api/health || { cat /tmp/mh.log; exit 1; }
+          timeout 90 python app.py >/tmp/mh.log 2>&1 &
+          APP_PID=$!
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:5678/api/healthz; then ok=1; break; fi
+            if ! kill -0 $APP_PID 2>/dev/null; then echo "app exited early"; break; fi
+            sleep 1
+          done
+          if [ "$ok" != "1" ]; then
+            echo "=== panel smoke FAILED, app log ==="
+            cat /tmp/mh.log
+            exit 1
+          fi
           echo "panel smoke OK"
+          kill $APP_PID 2>/dev/null || true
 
   compose-config:
     name: compose 校验
